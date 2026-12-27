@@ -1,0 +1,66 @@
+// Huấn luyện viên ảo: lưới người có xương, đi theo đúng các khớp mà Pose.solve tính ra.
+// Hình người gốc: MakeHuman, giấy phép CC0. Nhân vật hư cấu, không dựng theo người thật nào.
+function makeCoach(T, parent, D, onReady) {
+  const V3 = T.Vector3, raw = Uint8Array.from(atob(D.data), c => c.charCodeAt(0)).buffer; D.data = null;
+  const TY = { i2: Int16Array, u2: Uint16Array, i1: Int8Array, u1: Uint8Array }, ID = {}; D.bones.forEach((n, i) => ID[n] = i);
+  const N = D.N.map(p => new V3(...p)), n = D.bones.length, bones = D.bones.map(() => { const b = new T.Bone(); b.matrixAutoUpdate = false; return b; });
+  const tl = new T.TextureLoader(new T.LoadingManager(onReady)), tx = {}, tex = (k, srgb = true) => tx[k] ||= (() => { const t = tl.load('nhan-vat/' + k + '.webp'); if (srgb) t.encoding = T.sRGBEncoding; t.anisotropy = 4; return t; })();
+  const U = { lR1: { value: new T.Vector4() }, lL1: { value: new T.Vector4() }, lR2: { value: new T.Vector4() }, lL2: { value: new T.Vector4() }, core: { value: 0 }, blink: { value: 0 }, hot: { value: new T.Color(0x12e29a).convertSRGBToLinear() } };
+  const group = new T.Group(); group.visible = false; parent.add(group); // hiện khi ảnh đã tải đủ
+  const sk = new T.Skeleton(bones, N.map(p => new T.Matrix4())); // ma trận xương đã gồm cả phép đưa về gốc
+  for (const p of D.parts) {
+    const g = new T.BufferGeometry(), a = k => { const [ty, w, o] = p.at[k]; return new TY[ty](raw, o, (k === 'i' ? p.nt : p.nv) * w); };
+    const f = (k, s) => { const x = a(k), y = new Float32Array(x.length); for (let i = 0; i < x.length; i++) y[i] = x[i] * s; return new T.BufferAttribute(y, 3); };
+    g.setAttribute('position', f('p', 1.3 / 32767)); g.setAttribute('normal', f('n', 1 / 127)); g.setAttribute('uv', new T.BufferAttribute(a('u'), 2, true)); g.setAttribute('skinIndex', new T.BufferAttribute(a('j'), 4)); g.setAttribute('skinWeight', new T.BufferAttribute(a('w'), 4, true));
+    if (p.mus) { g.setAttribute('mA', new T.BufferAttribute(a('a'), 4, true)); g.setAttribute('mB', new T.BufferAttribute(a('b'), 4, true)); g.setAttribute('mC', new T.BufferAttribute(a('c'), 2, true)); }
+    if (p.at.d) g.setAttribute('shut', f('d', .05 / 32767)); g.setIndex(new T.BufferAttribute(a('i'), 1));
+    const m = new T.MeshStandardMaterial({ map: tex(p.t), roughness: p.r, side: p.ds ? T.DoubleSide : T.FrontSide }); if (p.b) m.normalMap = tex(p.b, false);
+    if (p.al === 1) { m.alphaTest = .42; m.alphaToCoverage = true; } if (p.al === 2) { m.transparent = true; m.depthWrite = false; }
+    if (p.mus || p.at.d) m.onBeforeCompile = s => {
+      Object.assign(s.uniforms, U);
+      s.vertexShader = (p.mus ? 'attribute vec4 mA;attribute vec4 mB;attribute vec2 mC;uniform vec4 lR1,lL1,lR2,lL2;uniform float core;varying float vMus;' : '') + (p.at.d ? 'attribute vec3 shut;uniform float blink;' : '') + '\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (p.at.d ? 'transformed+=shut*blink;' : '') + (p.mus ? 'vMus=min(1.,mix(dot(mA,lL1)+dot(mB,lL2),dot(mA,lR1)+dot(mB,lR2),mC.y)+mC.x*core);' : ''));
+      if (p.mus) s.fragmentShader = 'varying float vMus;uniform vec3 hot;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nfloat mu=smoothstep(.04,.75,vMus);float lum=dot(diffuseColor.rgb,vec3(.3,.6,.1));diffuseColor.rgb=mix(diffuseColor.rgb,hot*(.55+.6*lum),mu*.86);').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=hot*mu*.16;');
+    };
+    m.customProgramCacheKey = () => 'nv' + (p.mus || 0) + (p.at.d ? 1 : 0);
+    const o = new T.SkinnedMesh(g, m); o.bind(sk, new T.Matrix4()); o.frustumCulled = false; o.castShadow = p.al !== 2 && p.n !== 'mat'; o.receiveShadow = p.n !== 'mi' && p.n !== 'mat'; if (p.al === 2) o.renderOrder = 2; group.add(o);
+  }
+  // Khung xoay: Y dọc xương về phía thân, X sang bên
+  const m4 = new T.Matrix4(), v = p => new V3(p.x, p.y, -p.z), sub = (a, b) => new V3().subVectors(a, b), X_ = new V3(), Z_ = new V3(), S1 = new V3(1, 1, 1);
+  const frame = (y, x) => { const Y = y.clone().normalize(); X_.copy(x).addScaledVector(Y, -x.dot(Y)).normalize(); Z_.crossVectors(X_, Y); return new T.Quaternion().setFromRotationMatrix(m4.makeBasis(X_, Y, Z_)); };
+  const inv = q => q.clone().invert(), P = k => N[ID[k]], rest = {}, XR = new V3(1, 0, 0);
+  for (const s of ['R', 'L']) {
+    const u = sub(P('fa' + s), P('ua' + s)), f = sub(P('han' + s), P('fa' + s)), h = new V3().crossVectors(u, f).normalize(); rest['hin' + s] = h;
+    rest['ub' + s] = inv(frame(u.clone().negate(), h)); rest['fa' + s] = inv(frame(f.clone().negate(), h)); rest['ud' + s] = u.normalize();
+    rest['th' + s] = inv(frame(sub(P('th' + s), P('sh' + s)), XR)); rest['sh' + s] = inv(frame(sub(P('sh' + s), P('ft' + s)), XR));
+  }
+  const O = new V3(), t3 = new V3(), rl = (q, a, b) => t3.copy(P(a)).sub(b instanceof V3 ? b : P(b)).applyQuaternion(q);
+  const put = (k, pos, q) => { const b = bones[ID[k]]; O.copy(P(k)).applyQuaternion(q); b.matrixWorld.compose(new V3().subVectors(pos, O), q, S1); return q; };
+  const chest0 = new V3(0, .34, 0), YU = new V3(0, 1, 0); let bt = 2, bl = 0;
+  return {
+    D, group, hide: v => group.visible = !v,
+    // q: khớp từ Pose.solve; tail: các điểm đuôi tóc; now: giây
+    draw(q, tail, lv, now) {
+      const pel = v(q.pel), ch = v(q.chest), up = v(q.up), cr = new V3().crossVectors(v(q.cf), up), pu = v(q.pu), pr = new V3().crossVectors(v(q.pf), pu).normalize();
+      const Qp = put('pel', pel, frame(pu, pr)), Qc = frame(up, cr); put('che', ch.clone().add(rl(Qc, 'che', chest0)), Qc);
+      const Qs = Qp.clone().slerp(Qc, .5); put('spi', pel.clone().add(rl(Qp, 'spi', 'pel')).lerp(ch.clone().add(rl(Qc, 'spi', chest0)), .4), Qs);
+      const hu = v(q.hu), Qh = frame(hu, new V3().crossVectors(v(q.hf), hu)), Qn = Qc.clone().slerp(Qh, .5), np = ch.clone().add(rl(Qc, 'nec', chest0)); put('nec', np, Qn);
+      const hp = np.clone().add(rl(Qn, 'hea', 'nec')); put('hea', hp, Qh); this.hp = hp; this.hq = Qh;
+      for (const s of ['R', 'L']) {
+        const a = q.arm[s], sh = v(a.sh), el = v(a.el), ha = v(a.ha), u = sub(el, sh), f = sub(ha, el), h = new V3().crossVectors(u, f), hl = h.length() / (u.length() * f.length()); h.normalize();
+        const alt = rest['hin' + s].clone().applyQuaternion(Qc), w = Math.min(1, hl / .25); h.multiplyScalar(w).addScaledVector(alt, 1 - w).normalize();
+        const full = frame(u.clone().negate(), h).multiply(rest['ub' + s]), d0 = rest['ud' + s].clone().applyQuaternion(Qc), sw = new T.Quaternion().setFromUnitVectors(d0, u.clone().normalize()).multiply(Qc);
+        const lift = Math.max(0, u.clone().normalize().dot(up) + .25), qk = new T.Quaternion().setFromAxisAngle(v(q.cf), (s === 'R' ? -1 : 1) * .3 * lift).multiply(Qc);
+        put('cla' + s, ch.clone().add(rl(Qc, 'cla' + s, chest0)), qk); const half = put('ua' + s, sh, sw.clone().slerp(full, .45)); put('ub' + s, sh.clone().add(rl(half, 'ub' + s, 'ua' + s)), full);
+        const Qf = put('fa' + s, el, frame(f.clone().negate(), h).multiply(rest['fa' + s])); put('han' + s, ha, Qf);
+        const l = q.leg[s], hi = v(l.hip), kn = v(l.kn), an = v(l.an), d1 = sub(kn, hi), d2 = sub(an, kn), c = new V3().crossVectors(d2, d1), k = c.length() / (d1.length() * d2.length()), wk = Math.min(1, Math.max(0, (k - .12) / .4)); const lx = pr.clone().multiplyScalar(1 - wk).addScaledVector(c.normalize(), wk).normalize();
+        const Qt = put('th' + s, hi, frame(d1.clone().negate(), lx).multiply(rest['th' + s])); put('ti' + s, hi.clone().add(rl(Qt, 'ti' + s, 'th' + s)), Qt);
+        const dir = v(l.dir), fup = v(l.fup), fx = new V3().crossVectors(dir, fup); put('sh' + s, kn, frame(d2.clone().negate(), lx.clone().lerp(fx, .35)).multiply(rest['sh' + s]));
+        const Qft = put('ft' + s, an, frame(fup, fx)); put('to' + s, an.clone().add(rl(Qft, 'to' + s, 'ft' + s)), l.toe ? new T.Quaternion().setFromAxisAngle(fx.normalize(), l.toe).multiply(Qft) : Qft);
+      }
+      if (tail) for (let i = 0; i < 5; i++) { const a = new V3().fromArray(tail, i * 3), b = new V3().fromArray(tail, i * 3 + 3); put('tl' + i, a, frame(a.clone().sub(b), new V3(1, 0, 0).applyQuaternion(Qh))); }
+      else for (let i = 0; i < 5; i++) put('tl' + i, hp.clone().add(rl(Qh, 'tl' + i, 'hea')), Qh);
+      const g = k => lv[k] || 0; for (const [s, A, B] of [['R', U.lR1, U.lR2], ['L', U.lL1, U.lL2]]) { A.value.set(g('quad' + s), g('ham' + s), g('calf' + s), g('glute' + s)); B.value.set(g('abd' + s), g('hip' + s), g('sho' + s), g('chest')); } U.core.value = g('core');
+      if (now > bt) { const t = (now - bt) / .17; bl = t >= 1 ? 0 : Math.sin(Math.PI * t); if (t >= 1) bt = now + 2 + Math.random() * 3; } U.blink.value = bl;
+    }
+  };
+}
