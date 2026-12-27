@@ -2,7 +2,7 @@
 const Pose = (() => {
   const TH = .44, SH = .43, UA = .27, FA = .25, HIPW = .092; let SHW = .158; // nửa bề rộng vai, đổi theo người mẫu
   const onBench = (x, z) => Math.abs(z) < .2 && Math.abs(x) < .55;
-  const base = h => ({ R: { x: .11, y: 0, z: HOME_Z, p: 0, yaw: 0 }, L: { x: -.11, y: 0, z: HOME_Z, p: 0, yaw: 0 }, px: 0, py: .9, pz: HOME_Z + .01, lean: .04, yaw: 0, sw: 0, tw: 0,
+  const base = h => ({ R: { x: .11, y: 0, z: HOME_Z, p: 0, yaw: 0 }, L: { x: -.11, y: 0, z: HOME_Z, p: 0, yaw: 0 }, px: 0, py: .938, pz: HOME_Z + .01, lean: .04, yaw: 0, sw: 0, tw: 0,
     hR: [.27, -.36, .08], hL: [-.27, -.36, .08], k: { R: 'd', L: 'd' } });
   // Tay so với giữa vai, theo hướng người. a = bên nào đưa ra trước.
   function arms(st, fwd) {
@@ -13,13 +13,13 @@ const Pose = (() => {
     const w = k => k === 'd' ? 1 : k === 't' ? .12 : 0, a = w(st.k.R), b = w(st.k.L), t = a + b || 1;
     const r = st.R, l = st.L;
     st.px = (r.x * a + l.x * b) / t * .92; st.pz = (r.z * a + l.z * b) / t + .015;
-    let y = (r.y * a + l.y * b) / t + .92;
+    let y = (r.y * a + l.y * b) / t + .95;
     for (const [s, k, sx] of [[r, st.k.R, 1], [l, st.k.L, -1]]) if (k === 'd' || k === 't') {
       const hx = st.px + sx * HIPW * Math.cos(st.yaw), hz = st.pz - sx * HIPW * Math.sin(st.yaw), d = Math.hypot(hx - s.x, hz - s.z);
       const ay = s.y + .08 + (k === 't' ? .07 : 0);
-      y = Math.min(y, ay + Math.sqrt(Math.max(.1, .855 ** 2 - d * d)));
+      y = Math.min(y, ay + Math.sqrt(Math.max(.1, .858 ** 2 - d * d)));
     }
-    st.py = y - .012;
+    st.py = y - .004;
     // Dồn trọng lượng sang chân trụ, hông xoay theo chân bước trước
     st.tw = -Math.max(-.2, Math.min(.2, (r.z - l.z) * .4)) * Math.cos(st.yaw); return st;
   }
@@ -54,13 +54,23 @@ const Pose = (() => {
   function stretch(name) {
     const st = base(0); st.mus = muscles(null, 0, name); const R = name.endsWith('R'), n = name.replace(/[RL]$/, '');
     const a = R ? 'R' : 'L', o = R ? 'L' : 'R', s = R ? 1 : -1;
-    st.hR = [.2, -.42, .04]; st.hL = [-.2, -.42, .04]; st.still = true;
+    st.hR = [.215, -.49, .05]; st.hL = [-.215, -.49, .05]; st.still = true;
     const Z = HOME_Z - .12; st.R.z = st.L.z = Z; st.pz = Z;
-    if (n === 'calf') { st[a].z = Z - .42; st[o].z = Z + .26; finish(st); st.pz = Z + .06; st.py = .78; st.lean = .2; st.hR = [.25, -.42, .06]; st.hL = [-.25, -.42, .06]; }
-    else if (n === 'quad') { Object.assign(st[a], { z: Z - .24, y: .76, p: 2.3 }); st.k[a] = 'c'; finish(st); st['h' + a] = [s * .12, -.46, -.26]; st['h' + o] = [-s * .5, -.08, .1]; }
-    else if (n === 'ham') { Object.assign(st[a], { z: Z + .36, p: -.45 }); st.pz = Z - .1; st.py = .8; st.lean = .75; st['h' + o] = [-s * .13, -.42, .2]; st['h' + a] = [s * .02, -.42, .24]; }
-    else if (n === 'glute') { Object.assign(st[a], { z: Z + .2, y: .56, p: .3 }); st.k[a] = 'k'; finish(st); st.pz -= .02; st.hR = [s * .1 + .06, -.33, .36]; st.hL = [s * .1 - .06, -.33, .36]; }
-    else if (n === 'chest') { st.hR = [.05, -.43, -.24]; st.hL = [-.05, -.43, -.24]; st.lean = -.1; }
+    // grip: tay bám vào chân. t: 0 hông, 1 gối, 2 cổ chân; off: lệch khỏi trục chân; dir: hướng bàn tay
+    const both = f => ({ R: f(1), L: f(-1) });
+    if (n === 'calf') { // chân sau duỗi thẳng, gót chạm sàn; gối trước chùng; hai tay chống hông
+      st[a].z = Z - .48; st[o].z = Z + .28; finish(st); st.pz = Z; st.py = .802; st.lean = .36;
+      st.grip = both(m => ({ leg: m > 0 ? 'R' : 'L', t: 0, off: [m * .122, .115, -.03], dir: [-m * .2, -.45, .87], out: 1.6, curl: .25 })); }
+    else if (n === 'quad') { // đùi buông thẳng, hai gối khép, gót về mông, tay cùng bên nắm cổ chân
+      Object.assign(st[a], { y: .76, p: 2.3 }); st.k[a] = 'c'; finish(st); st[a].x = st.px + s * HIPW * .8; st[a].z = st.pz - .19; st.kp = { [a]: [0, -1, .12] };
+      st['h' + o] = [-s * .4, -.16, .12]; st.grip = { [a]: { leg: a, t: 1.9, off: [s * .06, .03, -.035], dir: [-s * .45, -.85, .1], curl: .65 } }; }
+    else if (n === 'ham') { // chân trước duỗi thẳng, mũi chân hất lên; đẩy hông ra sau, hai tay tì lên đùi chân trụ
+      Object.assign(st[a], { z: Z + .36, p: -.45 }); st.pz = Z - .1; st.py = .812; st.lean = .72;
+      st.grip = both(m => ({ leg: o, t: .5, off: [m * .045, .1, .065], dir: 'thigh', out: .8, curl: .15 })); }
+    else if (n === 'glute') { // ôm gối lên gần ngực
+      Object.assign(st[a], { z: Z + .15, y: .63, p: .25 }); st.k[a] = 'k'; finish(st); st.pz -= .02; st.lean = .12;
+      st.grip = both(m => ({ leg: a, t: 1.17, off: [m * .12, .015, .07], dir: [-m, -.1, .45], out: 1, curl: .3 })); }
+    else if (n === 'chest') { st.hR = [.035, -.45, -.25]; st.hL = [-.035, -.45, -.25]; st.lean = -.1; st.grip = { R: null, L: null, clasp: true }; }
     return st;
   }
   const L = (a, b, t) => a + (b - a) * t, cl = t => t < 0 ? 0 : t > 1 ? 1 : t, ez = t => { t = cl(t); return t * t * t * (t * (6 * t - 15) + 10); };
@@ -100,8 +110,8 @@ const Pose = (() => {
     // Hông luôn thấp hơn tầm chân một chút: gối trụ chùng mềm, không bật thẳng
     let lim = 0, W = 0; for (const [s, sx] of [['R', 1], ['L', -1]]) {
       const F = o[s], air = k => k === 'k' || k === 'c', fa = air(A.k[s]) ? 1 : 0, fb = air(B.k[s]) ? 1 : 0, free = Math.min(1, B.move === s ? Math.max(fa, ez(u / .75)) : fa) , off = B.move === s && !fb ? free * (1 - ez((u - .4) / .6)) : free;
-      const hx = o.px + sx * HIPW * Math.cos(o.yaw), hz = o.pz - sx * HIPW * Math.sin(o.yaw), d = Math.hypot(hx - F.x, hz - F.z), top = F.y + .14 + off * .5 + (A.k[s] === 't' ? .06 * (1 - (B.move === s ? ez(u) : 0)) : 0) + (B.k[s] === 't' && B.move === s ? .06 * ez(u) : 0) + Math.sqrt(Math.max(.1, .85 ** 2 - d * d)), e = Math.exp(-top * 60); lim += e; W += 1; }
-    lim = -Math.log(lim) / 60; const over = o.py - lim; o.py = lim + (over - Math.sqrt(over * over + .0012)) / 2; o.mus = B.mus; return o;
+      const hx = o.px + sx * HIPW * Math.cos(o.yaw), hz = o.pz - sx * HIPW * Math.sin(o.yaw), d = Math.hypot(hx - F.x, hz - F.z), top = F.y + .14 + off * .5 + (A.k[s] === 't' ? .06 * (1 - (B.move === s ? ez(u) : 0)) : 0) + (B.k[s] === 't' && B.move === s ? .06 * ez(u) : 0) + Math.sqrt(Math.max(.1, (.858 + .012 * (1 - o.live)) ** 2 - d * d)), e = Math.exp(-top * 60); lim += e; W += 1; }
+    lim = -Math.log(lim) / 60 + .006 + .006 * (1 - o.live); const over = o.py - lim; o.py = lim + (over - Math.sqrt(over * over + .0012 * o.live + .0002)) / 2; o.mus = B.mus; o.grip = B.grip; o.kp = B.kp; return o;
   }
   const V = (x, y, z) => ({ x, y, z }), add = (a, b, k = 1) => V(a.x + b.x * k, a.y + b.y * k, a.z + b.z * k), sub = (a, b) => add(a, b, -1);
   const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z, len = a => Math.hypot(a.x, a.y, a.z) || 1e-6, nor = a => { const l = len(a); return V(a.x / l, a.y / l, a.z / l); };
@@ -121,14 +131,18 @@ const Pose = (() => {
     for (const [k, sx] of [['R', 1], ['L', -1]]) {
       const F = s[k], ff = face(F.yaw), hip = add(pel, pr, sx * HIPW); let dir, fup, bend = 0;
       const ankle = p => { const cp = Math.cos(p), sn = Math.sin(p); dir = V(ff.x * cp, -sn, ff.z * cp); fup = V(ff.x * sn, cp, ff.z * sn); const flat = V(F.x, F.y + .08, F.z), toe = add(add(add(V(F.x, F.y + .035, F.z), ff, .12), dir, -.12), fup, .045), w = p <= 0 ? 0 : 1 - ez((F.y - .22) / .2); bend = Math.max(0, p) * w; return add(flat, sub(toe, flat), w); };
-      let ank = ankle(F.p); const far = a => len(sub(a, hip)) > .862;
+      let ank = ankle(F.p); const far = a => len(sub(a, hip)) > .862 + .007 * (1 - lv);
       if (far(ank) && F.p >= -.2 && F.y < .3) { let lo = Math.max(0, F.p), hi = 1.05; for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2; far(ankle(m)) ? lo = m : hi = m; } ank = ankle(hi); } // chân sau tự nhón gót
-      const [kn, an] = ik(hip, ank, TH, SH, add(add(pf, ff, .7), rt, sx * .06));
+      const [kn, an] = ik(hip, ank, TH, SH, s.kp && s.kp[k] ? V(...s.kp[k]) : add(add(pf, ff, 1.6), rt, sx * .06));
       out.leg[k] = { hip, kn, an, dir, fup, toe: bend, miss: len(sub(an, ank)) };
       const h = s['h' + k], mid = add(chest, up, .12), sh = add(mid, crt, sx * SHW), hand = add(add(add(mid, crt, h[0] + sx * (SHW - .158)), V(0, 1, 0), h[1]), cfw, h[2]);
       const [el, ha] = ik(sh, hand, UA, FA, add(add(V(0, -.7, 0), crt, sx * .28), cfw, -.8));
       out.arm[k] = { sh, el, ha };
     }
+    for (const k of ['R', 'L']) { const w = s.grip && s.grip[k]; if (!w) continue; const l = out.leg[w.leg], sh = out.arm[k].sh, p = w.t <= 1 ? add(l.hip, sub(l.kn, l.hip), w.t) : add(l.kn, sub(l.an, l.kn), w.t - 1);
+      const [el, ha] = ik(sh, add(p, V(w.off[0], w.off[1], w.off[2])), UA, FA, add(add(V(0, -.7, 0), rt, (k === 'R' ? 1 : -1) * (w.out ?? .5)), fw, -.6));
+      out.arm[k] = { sh, el, ha, dir: w.dir && nor(w.dir === 'thigh' ? sub(l.kn, l.hip) : V(...w.dir)) }; }
+    out.grip = s.grip && { R: s.grip.clasp ? .5 : s.grip.R?.curl || 0, L: s.grip.clasp ? .5 : s.grip.L?.curl || 0 };
     return out;
   }
   return { compile, sample, solve, stretch, base, shoulder(v) { SHW = v; } };
@@ -139,7 +153,7 @@ function makeStage() {
   const T = THREE, cv = document.createElement('canvas'); let R;
   try { R = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); } catch (e) { return null; }
   const DPR = devicePixelRatio || 1; let q = 0; const RES = [2, 1.5, 1.2, 1]; R.setPixelRatio(Math.min(RES[0], DPR)); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.outputEncoding = T.sRGBEncoding;
-  const sc = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, .1, 30);
+  const sc = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, .1, 40), fcam = new T.PerspectiveCamera(22, 1, .05, 20);
   sc.add(new T.HemisphereLight(0xffffff, 0xd99a40, .9));
   const sun = new T.DirectionalLight(0xffffff, 1.15); sun.position.set(-1.8, 3.6, 2.2); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, { left: -1.5, right: 1.5, top: 2, bottom: -1.5, near: .5, far: 8 }); sun.shadow.bias = -.0008; sun.shadow.normalBias = .02; sc.add(sun);
@@ -147,7 +161,16 @@ function makeStage() {
   const M = (c, r = .75) => new T.MeshStandardMaterial({ color: new T.Color(c).convertSRGBToLinear(), roughness: r });
   const skin = M(0xc98a63), top = M(0xffffff), leg = M(0x5b2482), hair = M(0x1d0c18, .5), red = M(0xe32b1c, .5), blue = M(0x1a57f0, .5), sole = M(0xffffff);
   let root = sc; const mesh = (g, m, p = root) => { const o = new T.Mesh(g, m); o.castShadow = true; o.receiveShadow = true; p.add(o); return o; };
-  const floor = new T.Mesh(new T.PlaneGeometry(14, 14), new T.ShadowMaterial({ color: 0x5a1a00, opacity: .3 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; sc.add(floor);
+  // Phòng tập: sàn gỗ, tường tròn màu logo (mặt phía gần máy quay tự ẩn), logo treo quanh tường
+  const lin = c => new T.Color(c).convertSRGBToLinear(), flat = (c, o) => new T.MeshBasicMaterial({ color: lin(c), ...o });
+  const paint = (w, h, fn) => { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; return t; };
+  const wood = paint(512, 512, (x, w, h) => { for (let i = 0; i < 8; i++) { let y = -((i * 197) % 300); while (y < h) { const L = 210 + ((i * 71 + y * 13) % 130 + 130) % 130, v = ((i * 37 + Math.round(y) * 7) % 23 + 23) % 23; x.fillStyle = `rgb(${196 + v},${146 + v},${92 + v * .7})`; x.fillRect(i * 64, y, 63, L - 2); x.fillStyle = 'rgba(90,50,20,.13)'; for (let k = 0; k < 5; k++) x.fillRect(i * 64 + 6 + k * 12, y + 10 + (k * 41) % 60, 1.5, L - 80); y += L; } } }); wood.repeat.set(3, 3);
+  const R0 = 3.4, floor = new T.Mesh(new T.CircleGeometry(R0, 64), new T.MeshStandardMaterial({ map: wood, roughness: .55 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; sc.add(floor);
+  const room = new T.Group(); sc.add(room);
+  const band = (y0, y1, c, rad = R0) => { const o = new T.Mesh(new T.CylinderGeometry(rad, rad, y1 - y0, 72, 1, true), flat(c, { side: T.BackSide })); o.position.y = (y0 + y1) / 2; room.add(o); };
+  band(0, .09, 0x10261f); band(.09, .5, 0x12302a); band(.5, .56, 0x3a84d8); band(.56, 2.7, 0xffd800); band(2.7, 2.76, 0x3a84d8); band(2.76, 7, 0x12302a);
+  new T.TextureLoader().load('phong/logo.webp', t => { t.encoding = T.sRGBEncoding; t.anisotropy = 8; const m = new T.MeshBasicMaterial({ map: t, transparent: true }), ring = flat(0x12302a);
+    for (let i = 0; i < 6; i++) { const a = .1 + i * Math.PI / 3, g = new T.Group(); g.position.set(Math.sin(a) * (R0 - .06), 1.2, -Math.cos(a) * (R0 - .06)); g.lookAt(0, 1.2, 0); g.add(new T.Mesh(new T.CircleGeometry(.56, 48), ring)); const p = new T.Mesh(new T.CircleGeometry(.52, 48), m); p.position.z = .005; g.add(p); room.add(g); } });
   // Bục
   const bench = new T.Group(); sc.add(bench);
   const rr = (w, d, r) => { const s = new T.Shape(), x = w / 2, y = d / 2; s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.quadraticCurveTo(x, -y, x, -y + r); s.lineTo(x, y - r); s.quadraticCurveTo(x, y, x - r, y); s.lineTo(-x + r, y); s.quadraticCurveTo(-x, y, -x, y - r); s.lineTo(-x, -y + r); s.quadraticCurveTo(-x, -y, -x + r, -y); return s; };
@@ -174,7 +197,7 @@ function makeStage() {
   for (const x of [-.385, .385]) for (const [y, k] of [[0, 1], [.0135, .985]]) { const o = loft([[.158 * k, .2 * k, .045, y], [.165 * k, .207 * k, .05, y + .003], [.165 * k, .207 * k, .05, y + .0095], [.158 * k, .2 * k, .045, y + .0125]], foot); o.position.x = x; }
   { const o = mesh(new T.BoxGeometry(.5, .004, .34), foot, bench); o.position.y = .028; }
   // Ô dán băng keo trên sàn cho mức sàn
-  const tape = new T.Group(); sc.add(tape); const tm = new T.MeshBasicMaterial({ color: new T.Color(0x7a2ea0).convertSRGBToLinear() });
+  const tape = new T.Group(); sc.add(tape); const tm = new T.MeshBasicMaterial({ color: new T.Color(0x1b4f9c).convertSRGBToLinear() });
   for (const [w, d, x, z] of [[1.08, .03, 0, .2], [1.08, .03, 0, -.2], [.03, .43, -.54, 0], [.03, .43, .54, 0]]) { const o = new T.Mesh(new T.BoxGeometry(w, .004, d), tm); o.position.set(x, .002, z); tape.add(o); }
   // Cơ thể vẽ sẵn, dùng khi nhân vật chưa tải xong
   root = new T.Group(); sc.add(root); let man = null, want = '';
@@ -247,13 +270,13 @@ function makeStage() {
       const s = document.createElement('script'); s.src = 'nhan-vat/' + k + '.js'; s.onerror = () => { s.remove(); fail(); };
       s.onload = () => { try { men[k] = makeCoach(T, sc, NHANVAT[k], () => { loading[k] = 'xong'; show(); }); } catch (e) { fail(); } }; document.head.append(s);
     },
-    foot: 0,
+    foot: 0, mood: .35, talking: false, faceTo: null,
     get coachReady() { return !!man; }, get who() { return man ? man.D.ten : ''; }, cam: null,
     level(l) { level = l; bench.visible = l > 0; tape.visible = l === 0; },
     draw(pose, land) {
       const q = Pose.solve(pose); flex(pose.mus);
       basis(B.hipM, q.pel, q.pf, q.pu); basis(B.torso, q.chest, q.cf, q.up); link(B.neck, P(q.neck, q.up, .06), P(q.neck, q.up, -.06));
-      basis(B.head, q.head, q.hf, q.hu); if (man) { const t = man.D.tail, bk = v(q.hf).negate().setY(0).normalize(); if (t && man.hp) { TLEN = t.len; tail(a4.fromArray(t.root).applyQuaternion(man.hq).add(man.hp), bk, v(q.neck)); } man.draw(q, t && man.hp ? tp : null, lvl, api.clock() / 1000); }
+      basis(B.head, q.head, q.hf, q.hu); if (man) { const t = man.D.tail, bk = v(q.hf).negate().setY(0).normalize(); if (t && man.hp) { TLEN = t.len; tail(a4.fromArray(t.root).applyQuaternion(man.hq).add(man.hp), bk, v(q.neck)); } man.face(api.mood, api.talking, api.clock() / 1000); man.draw(q, t && man.hp ? tp : null, lvl, api.clock() / 1000); }
       else { TLEN = .058; B.head.updateMatrixWorld(); tail(B.head.localToWorld(new T.Vector3(0, .06, .112)), v(q.hf).negate().setY(0).normalize(), v(q.neck)); }
       if (!man)
       for (const k of ['R', 'L']) { const l = q.leg[k], a = q.arm[k], b = B[k];
@@ -267,6 +290,11 @@ function makeStage() {
       if (api.turn) azT += api.turn; az += (azT - az) * .12;
       const need = Math.max(2.02, 1.5 / cam.aspect), D = need / 2 / Math.tan(cam.fov * Math.PI / 360) + .3, el = .3;
       cam.position.set(-Math.sin(az) * Math.cos(el) * D, .8 + Math.sin(el) * D, Math.cos(az) * Math.cos(el) * D + .1); cam.lookAt(0, .8, .1); if (api.cam) { cam.position.fromArray(api.cam); cam.lookAt(...api.cam.slice(3)); } fill.position.copy(cam.position); fill.target.position.set(0, .8, 0);
+      // Ô cận mặt: vẽ trước vào góc khung, chép sang khung tròn, rồi vẽ cảnh chính đè lên
+      const fc = api.faceTo;
+      if (fc && man && man.hp) { const n = Math.min(cw, ch, 160), px = Math.round(n * R.getPixelRatio()); if (fc.width !== px) fc.width = fc.height = px;
+        const eye = a4.set(0, .0, -.01).applyQuaternion(man.hq).add(man.hp), dir = new T.Vector3(0, 0, -1).applyQuaternion(man.hq).setY(0).normalize(); fcam.position.copy(eye).addScaledVector(dir, .82).x += .12; fcam.position.y += .02; fcam.lookAt(eye.x, eye.y - .015, eye.z);
+        R.setViewport(0, 0, n, n); R.setScissor(0, 0, n, n); R.setScissorTest(true); bench.visible = tape.visible = false; R.render(sc, fcam); fc.getContext('2d').clearRect(0, 0, px, px); fc.getContext('2d').drawImage(R.domElement, 0, R.domElement.height - px, px, px, 0, 0, px, px); R.setScissorTest(false); R.setViewport(0, 0, cw, ch); api.level(level); }
       R.render(sc, cam);
     }
   };

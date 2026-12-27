@@ -41,7 +41,7 @@ const demo = (ids, bpm, o = {}) => { Engine.load([{ kind: 'beat', phase: '', tit
 /* Các trang */
 const TABS = [['home', 'Hôm nay', 'home'], ['path', 'Lộ trình', 'path'], ['lib', 'Động tác', 'lib'], ['care', 'An toàn', 'care']];
 function show(t, arg) {
-  tab = t; document.body.dataset.tab = t === 'move' ? 'home' : t; host = null; onFrame = null; Engine.stop(); if (stage) { stage.turn = 0; stage.paused = false; }
+  tab = t; document.body.dataset.tab = t === 'move' ? 'home' : t; host = null; onFrame = null; Engine.stop(); if (stage) { stage.turn = 0; stage.paused = false; stage.faceTo = null; stage.talking = false; stage.mood = .5; }
   $('header').hidden = t === 'move';
   $('#tabs').innerHTML = TABS.map(([id, n, i]) => `<button data-t="${id}" ${id === t || (id === 'lib' && t === 'move') ? 'aria-current="page"' : ''}>${ic(i)}${n}</button>`).join('');
   $$('#tabs button').forEach(b => b.onclick = () => show(b.dataset.t));
@@ -64,7 +64,7 @@ const VIEWS = {
     <div class="stack"><h2>${wm} phút trong tuần này</h2><div class="meter"><i style="width:${Math.min(100, wm / 1.5)}%"></i></div><p class="soft sm">Tổ chức Y tế Thế giới khuyên người lớn vận động vừa sức 150 đến 300 phút mỗi tuần. Ba buổi ở đây là phần khởi đầu, đi bộ nhanh thêm vào những ngày còn lại.</p></div></section>`;
     $('#start').onclick = () => precheck(cur, 0); if (ok) $('#resume').onclick = () => precheck(r.s, r.i);
     $$('[data-c]').forEach(b => b.onclick = () => setCoach(b.dataset.c));
-    bindLevel($('#view')); mount($('.stage')); if (stage) { stage.muscles(false); stage.view(2.55); } demo(s.combos[0] ? comboIds(s.combos[0][0]) : ['basic'], 100);
+    bindLevel($('#view')); mount($('.stage')); if (stage) { stage.muscles(false); stage.view(3.5); stage.mood = .9; } demo(s.combos[0] ? comboIds(s.combos[0][0]) : ['basic'], 100);
   },
   path() {
     const nx = nextUp(), done = SESSIONS.filter((_, i) => isDone(i)).length, T = ['Làm quen', 'Tăng nhịp', 'Đổi hướng', 'Nối chuỗi, thêm tay'];
@@ -131,8 +131,8 @@ function realClip(id, cv, note) {
     const c = k % 26; x.drawImage(im[Math.floor(k / 26)], c % 7 * r.w, Math.floor(c / 7) * r.h, r.w, r.h, 0, 0, r.w, r.h);
   };
 }
-const VW = [[.5, 'Nhìn chéo'], [0, 'Sau lưng'], [1.45, 'Nhìn ngang'], [Math.PI, 'Đối diện']]; let vi = 0;
-function bindView() { const b = $('.viewbtn', host); if (!stage) { b.hidden = true; return; } stage.view(VW[vi][0]); b.textContent = VW[vi][1]; b.onclick = () => { vi = (vi + 1) % VW.length; stage.view(VW[vi][0]); b.textContent = VW[vi][1]; }; }
+const VW = [[.5, 'Nhìn chéo'], [0, 'Sau lưng'], [1.45, 'Nhìn ngang'], [Math.PI, 'Đối diện']]; let vi = 0, picked = false, autoKey = '';
+function bindView() { const b = $('.viewbtn', host); if (!stage) { b.hidden = true; return; } stage.view(VW[vi][0]); b.textContent = VW[vi][1]; autoKey = ''; picked = false; b.onclick = () => { picked = true; vi = (vi + 1) % VW.length; stage.view(VW[vi][0]); b.textContent = VW[vi][1]; }; }
 let chipKey = '';
 function chips(el, f) { // các nhịp của động tác hiện tại
   if (!el || !f.beat) return; const b = f.beat, first = f.k - b.i, key = b.id + b.lead + b.n;
@@ -164,14 +164,17 @@ function play(n, from = 0) {
   cur = n; const P = $('#player'), L = plans[n], tot = L.reduce((a, g) => a + segSecs(g), 0); Engine.stop();
   $('#app').inert = true; P.hidden = false; act = 0; lastT = 0;
   P.innerHTML = `<div class="pt"><div class="bars">${L.map(g => `<i style="flex:${segSecs(g) / tot}"><u></u></i>`).join('')}</div><div class="grow"><b id="ph"></b><span id="rm"></span></div><button class="ib" id="pain1" style="width:auto;padding:0 14px;font-weight:700">Thấy đau</button><button class="ib" id="quit" aria-label="Kết thúc buổi">${ic('x')}</button></div>
-  <div class="stage"><div class="mapbox">${mapSVG(S.level).replace('class="map"', 'class="map" data-live')}</div>${musHTML}<div class="cd" hidden aria-hidden="true"></div></div>
+  <div class="stage"><div class="mapbox">${mapSVG(S.level).replace('class="map"', 'class="map" data-live')}</div>${musHTML}<div class="cd" hidden aria-hidden="true"></div><canvas class="face" hidden aria-hidden="true"></canvas></div>
   <div class="dock"><div class="cue"><div class="watch" hidden>Đứng yên xem trước</div><div class="nxt" hidden><em></em><b></b></div></div><div class="big" id="nm"></div><div class="tip" id="tp"></div><div class="chips"></div><div class="blocks" hidden></div><div class="clock" hidden></div>
   <div class="ctl"><div class="gb" hidden><button id="again">Xem lại</button><button id="gonow">Vào tập ngay</button></div><div class="bpm"><button class="ib" id="slow" aria-label="Chậm lại">${ic('minus')}</button><span id="bpm"></span><button class="ib" id="fast" aria-label="Nhanh hơn">${ic('plus')}</button></div><button class="ib pp" id="pp" aria-label="Tạm dừng">${ic('pause')}</button><button class="ib" id="skip" aria-label="Bỏ qua đoạn này">${ic('next')}</button></div></div>`;
   mount($('.stage', P)); bindView(); bindMus();
-  const el = { bars: $$('.bars u', P), ph: $('#ph'), rm: $('#rm'), nm: $('#nm'), tp: $('#tp'), ch: $('.chips', P), ck: $('.clock', P), wt: $('.watch', P), nx: $('.nxt', P), cd: $('.cd', P), bk: $('.blocks', P), gb: $('.gb', P), bp: $('.bpm', P), mu: $('.mus', P), bpm: $('#bpm') }, txt = (e, t) => { if (e.textContent !== t) e.textContent = t; };
+  const el = { bars: $$('.bars u', P), ph: $('#ph'), rm: $('#rm'), nm: $('#nm'), tp: $('#tp'), ch: $('.chips', P), ck: $('.clock', P), wt: $('.watch', P), nx: $('.nxt', P), fc: $('.face', P), cd: $('.cd', P), bk: $('.blocks', P), gb: $('.gb', P), bp: $('.bpm', P), mu: $('.mus', P), bpm: $('#bpm') }, txt = (e, t) => { if (e.textContent !== t) e.textContent = t; };
   const mb = $('.mapbox', P);
   onFrame = f => {
-    const { g } = f, hold = g.kind === 'hold'; const t = performance.now(); if (!Engine.paused && lastT && !hold && !g.watch && !g.ready) act += Math.min(.5, (t - lastT) / 1000); lastT = t;
+    const { g } = f, hold = g.kind === 'hold';
+    // Giãn cơ thì tự nhìn ngang từ phía chân đang tập, cho tới khi người tập tự chọn góc
+    const want = hold ? (g.pose.endsWith('R') ? -1.45 : 1.45) : null;
+    if (stage && !picked && autoKey !== String(want)) { autoKey = String(want); stage.view(want ?? VW[vi][0]); txt($('.viewbtn', P), want == null ? VW[vi][1] : 'Nhìn ngang'); } const t = performance.now(); if (!Engine.paused && lastT && !hold && !g.watch && !g.ready) act += Math.min(.5, (t - lastT) / 1000); lastT = t;
     if (el.at !== Engine.i) { el.at = Engine.i; el.bars.forEach((b, i) => b.style.transform = `scaleX(${i < el.at ? 1 : 0})`); } el.bars[el.at].style.transform = `scaleX(${(f.p / g.count).toFixed(3)})`;
     txt(el.ph, g.phase); const s = Engine.remain(); txt(el.rm, 'Còn ' + fmt(s));
     const m = f.beat && MOVES[f.beat.id]; txt(el.nm, g.ready ? 'Vào vị trí' : hold || g.blocks ? g.title : m.name); P.classList.toggle('guiding', !!g.guide);
@@ -179,7 +182,10 @@ function play(n, from = 0) {
     el.ch.hidden = hold || !!g.blocks || !!g.ready; el.ck.hidden = !hold || !!g.guide; el.gb.hidden = !g.guide;
     el.bk.hidden = !g.blocks; if (g.blocks) { if (el.bg !== g) { el.bg = g; el.bk.innerHTML = g.blocks.map(b => `<span>${MOVES[b.id].name}${b.n > 1 ? ` <small>${b.n} lần</small>` : ''}</span>`).join(''); } const at = g.blocks.reduce((a, b, j) => f.beat.id === b.id && (f.k >= b.k || !g.blocks.some(x => x.id === b.id && x.k <= f.k)) ? j : a, 0); [...el.bk.children].forEach((c, j) => c.classList.toggle('on', j === at)); }
     const cn = g.ready ? g.count - f.k : g.guide && hold ? Math.ceil(f.left) : 9; el.cd.hidden = !(g.ready && cn <= 4 || g.guide && hold && cn <= 3); if (!el.cd.hidden && el.cn !== cn) { el.cn = cn; el.cd.textContent = cn; el.cd.classList.remove('pop'); void el.cd.offsetWidth; el.cd.classList.add('pop'); } if (el.cd.hidden) el.cn = 0; if (hold) txt(el.ck, String(Math.ceil(f.left))); else if (!el.ch.hidden) chips(el.ch, f);
-    el.wt.hidden = !g.guide; mb.hidden = !!g.stretch; { const id = hold ? (g.pose || '').replace(/[RL]$/, '') : f.beat.id; musLive(el.mu, id, !!WORK[id] && !g.ready); } el.bp.style.visibility = hold || g.guide ? 'hidden' : '';
+    el.wt.hidden = !g.guide;
+    // Huấn luyện viên nhìn mặt người tập khi hướng dẫn, khi đếm ngược và lúc nghỉ
+    const talk = !!(window.speechSynthesis && speechSynthesis.speaking) || !!g.guide && f.p < Math.min(g.count - 2, 10), meet = !!(g.guide || g.ready || g.phase === 'Nghỉ'), praise = !hold && !g.guide && !g.ready && g.count - f.k <= 4;
+    el.fc.hidden = !(stage && stage.coachReady && meet && el.cd.hidden); if (stage) { stage.faceTo = el.fc.hidden ? null : el.fc; stage.talking = talk && !Engine.paused; stage.mood = praise ? 1 : meet ? .8 : .35; } mb.hidden = !!g.stretch; { const id = hold ? (g.pose || '').replace(/[RL]$/, '') : f.beat.id; musLive(el.mu, id, !!WORK[id] && !g.ready); } el.bp.style.visibility = hold || g.guide ? 'hidden' : '';
     let nn = '', c = 0; if (f.beat && f.beat.end < g.count) { c = f.beat.end - f.k; nn = MOVES[g.beats[f.beat.end].id].name; } else if (f.next) { c = hold ? Math.ceil(f.left) : g.count - f.k; const q = f.next; nn = q.kind === 'hold' ? q.title : q.guide ? 'Hướng dẫn: ' + lower(q.blocks ? q.title : MOVES[q.beats[0].id].name) : q.ready ? 'Vào vị trí' : MOVES[q.beats[0].id].name; }
     const sh = nn && c <= 4 && !g.guide && !g.ready; el.nx.hidden = !sh; if (sh) { txt($('em', el.nx), String(c)); txt($('b', el.nx), nn); }
     const bp = Math.round(g.bpm * (g.watch ? 1 : S.mul)); if (el.b0 !== bp) { el.b0 = bp; el.bpm.innerHTML = bp + '<small>nhịp/phút</small>'; }

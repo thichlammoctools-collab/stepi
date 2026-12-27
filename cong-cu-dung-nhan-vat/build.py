@@ -32,32 +32,45 @@ def rot(ax,a):
 class Char: pass
 def make(cfg):
     g=cfg['g']; w=mh.macro(g,**cfg['macro']); w.update(cfg.get('mod',{})); v0=mh.shape(w)
-    eye={f'expression/units/asian/eye-{s}-closure':1. for s in('left','right')}; vb=mh.shape({**w,**eye}); raw,rawb=v0,vb
+    eye={f'expression/units/asian/eye-{s}-closure':1. for s in('left','right')}; vb=mh.shape({**w,**eye}); ex='expression/units/asian/'
+    plus=lambda d:mh.shape({**w,**{ex+k:w.get(ex+k,0)+x for k,x in d.items()}})
+    vs=plus({'mouth-corner-puller':.7,'mouth-elevation':.25,'eyebrows-left-extern-up':.5,'eyebrows-right-extern-up':.5,'eyebrows-left-inner-up':.35,'eyebrows-right-inner-up':.35,'eye-left-slit':.25,'eye-right-slit':.25})
+    vt=plus({'mouth-open':.45,'mouth-parling':.25}); raw,rawb=v0,vb
     J=mh.joints(v0); H={b['name']:J[b['head']] for b in mh.BM['bones']}; Tl={b['name']:J[b['tail']] for b in mh.BM['bones']}
     nb=len(mh.BM['bones']); W=np.zeros((len(v0),nb)); o=mh.B['wOff'].astype(int); vi=np.repeat(np.arange(len(v0)),np.diff(o)); np.add.at(W,(vi,mh.B['wBone'].astype(int)),mh.B['wVal']); W/=np.maximum(W.sum(1,keepdims=True),1e-9)
     names=[b['name'] for b in mh.BM['bones']]; par={b['name']:b['parent'] for b in mh.BM['bones']}
     # ngón tay thả lỏng
     M={n:np.eye(4) for n in names}
     def chain(n): return M[n] if par[n] is None or n==par[n] else M[n]
-    order=[]; 
+    order=[]
     def visit(n):
         order.append(n); [visit(m) for m in names if par[m]==n]
-    [visit(n) for n in names if par[n] is None]; G={}
-    for n in order:
-        P=G[par[n]] if par[n] else np.eye(4); L=np.eye(4)
-        if n.startswith('finger'):
-            f,k=int(n[6]),int(n[8]); s=n[-1]; d=nz(Tl[n]-H[n]); kn=H['finger2-1.'+s]-H['finger5-1.'+s]; ax=nz(kn); pal=np.cross(ax,d)
-            if f>1: a=cfg.get('curl',[.62,.95,.6])[k-1]*(.82+.09*f)
-            else: a=[.12,.3,.3][k-1]
-            wd=nz(H['finger3-1.'+s]-H['wrist.'+s]); down=np.cross(kn,wd); sg=1 if s=='L' else -1
-            R=rot(ax,a*cfg.get('csg',1)*sg); L[:3,:3]=R; L[:3,3]=H[n]-R@H[n]
-        G[n]=P@L
-    GM=np.stack([G[n] for n in names]); 
-    def pose(v): A=np.einsum('vb,bij->vij',W,GM); return np.einsum('vij,vj->vi',A[:,:3,:3],v)+A[:,:3,3]
-    v0=pose(v0); vb=pose(vb)
-    f=np.array([-1,1,-1.]); v0=v0*f; vb=vb*f; H={k:x*f for k,x in H.items()}; Tl={k:x*f for k,x in Tl.items()}
+    [visit(n) for n in names if par[n] is None]
+    def poser(curl,close):
+        G={}
+        for n in order:
+            P=G[par[n]] if par[n] else np.eye(4); L=np.eye(4)
+            if n.startswith('finger'):
+                f,k=int(n[6]),int(n[8]); s=n[-1]; d=nz(Tl[n]-H[n]); kn=H['finger2-1.'+s]-H['finger5-1.'+s]; ax=nz(kn)
+                a=curl[k-1]*(.82+.09*f) if f>1 else [.14,.34,.34][k-1]*cfg.get('thumb',1)
+                wd=nz(H['finger3-1.'+s]-H['wrist.'+s]); sg=1 if s=='L' else -1
+                R=rot(ax,a*cfg.get('csg',1)*sg)
+                if k==1 and f!=3: # khép các ngón lại
+                    to=nz(Tl['finger3-1.'+s]-H['finger3-1.'+s]) if f>1 else nz(Tl['finger2-1.'+s]-H['finger2-1.'+s])
+                    c_=np.cross(d,to); ang=np.arctan2(np.linalg.norm(c_),d@to)
+                    if ang>1e-4: R=R@rot(c_,ang*(close if f>1 else close*.45))
+                L[:3,:3]=R; L[:3,3]=H[n]-R@H[n]
+            G[n]=P@L
+        GM=np.stack([G[n] for n in names])
+        def pose(v):
+            A=np.einsum('vb,bij->vij',W,GM); return np.einsum('vij,vj->vi',A[:,:3,:3],v)+A[:,:3,3]
+        return pose
+    pose=poser(cfg.get('curl',[.42,.66,.44]),.88)
+    vg=poser([1.0,1.25,.85],.95)(v0)
+    v0=pose(v0); vb=pose(vb); vs=pose(vs); vt=pose(vt)
+    f=np.array([-1,1,-1.]); v0=v0*f; vb=vb*f; vs=vs*f; vt=vt*f; vg=vg*f; H={k:x*f for k,x in H.items()}; Tl={k:x*f for k,x in Tl.items()}
     hip=(H['upperleg01.L']+H['upperleg01.R'])/2; leg=np.mean([np.linalg.norm(H['lowerleg01.'+s]-H['upperleg01.'+s])+np.linalg.norm(H['foot.'+s]-H['lowerleg01.'+s]) for s in 'LR']); S=.87/leg
-    X=lambda p:(p-hip)*S; v0=X(v0); vb=X(vb); H={k:X(x) for k,x in H.items()}; Tl={k:X(x) for k,x in Tl.items()}
+    X=lambda p:(p-hip)*S; v0=X(v0); vb=X(vb); vs=X(vs); vt=X(vt); vg=X(vg); H={k:X(x) for k,x in H.items()}; Tl={k:X(x) for k,x in Tl.items()}
     # khớp cũ -> khớp mới theo đúng số đo của Pose
     old={},{}; O={}; N={}; O['pel']=N['pel']=np.zeros(3); shy=np.mean([H['upperarm01.'+s][1] for s in 'LR']); ts=.46/shy
     O['spi']=H['spine04']; N['spi']=O['spi']*[1,ts,1]; O['che']=np.array([0,.34/ts,H['spine02'][2]]); N['che']=np.array([0,.34,O['che'][2]]); 
@@ -90,7 +103,7 @@ def make(cfg):
             m=RW[:,i]>0
             if m.any(): r[m]+=RW[m,i][:,None]*(N[n]+(v[m]-O[n])@A[n].T)
         return r
-    c=Char(); c.raw=raw; c.rawb=rawb; c.tf=lambda p:X(p*f); c.v=v0; c.vb=vb; c.RW=RW; c.warp=warp; c.N=N; c.O=O; c.g=g; c.S=S; c.vm=v0; return c
+    c=Char(); c.raw=raw; c.rawb=rawb; c.tf=lambda p:X(p*f); c.v=v0; c.vb=vb; c.vs=vs; c.vt=vt; c.vg=vg; c.RW=RW; c.warp=warp; c.N=N; c.O=O; c.g=g; c.S=S; c.vm=v0; return c
 
 # ---------- lắp đồ ----------
 def comps(tv,n):
@@ -174,7 +187,8 @@ def out(c,p,meta,bl=None):
     W=p.W[a]; o=np.argsort(-W,1)[:,:4]; w=np.take_along_axis(W,o,1); w/=w.sum(1,keepdims=True); wi=np.floor(w*255+.5).astype(int); wi[:,0]+=255-wi.sum(1)
     m=muscle(c,p.P,p.W)[a] if meta.get('mus') else None; A=[('p','i2',np.round(p.P[a]/1.3*32767)),('n','i1',np.round(n[a]*127)),('u','u2',np.round(np.clip(p.uv[b],0,1)*65535)),('j','u1',o),('w','u1',wi)]
     if m is not None: side=ss(-.012,.012,p.P[a][:,0]); A+=[('a','u1',np.round(m[:,:4]*255)),('b','u1',np.round(m[:,4:8]*255)),('c','u1',np.round(np.stack([m[:,8],side],1)*255))]
-    if bl is not None: A.append(('d','i2',np.round(bl[a]/.05*32767)))
+    if bl is not None:
+        for nm_,x in zip('defg',bl if isinstance(bl,list) else [bl]): A.append((nm_,'i2',np.round(np.clip(x[a]/.05,-1,1)*32767)))
     A.append(('i','u2',ix.reshape(-1,3))); assert len(a)<65536; return {**meta,'nv':len(a),'nt':len(p.tv)},A
 
 def hem(p,it):
