@@ -38,7 +38,7 @@ const Pose = (() => {
       if (b.k === 'c') Object.assign(F, { x: sup.x + sx * .17, z: sup.z - .37, y: sup.y + .4, p: 1.35 });
       st.k[b.f] = b.k;
       // Chân vừa đứng yên quay theo người khi đang ở sàn
-      if (b.id === 'over' && st.k[o] === 'd') sup.yaw = b.yaw;
+      if (['over', 'turn', 'straddle'].includes(b.id) && st.k[o] === 'd') sup.yaw = b.yaw;
       st.sw = b.k === 'd' ? sx : -sx; arms(st, o); st.lean = b.lab.startsWith('lên') ? .13 : .05;
       if (g.arms) {
         if (b.id === 'vstep') { const up = b.i < 2; st.hR = up ? [.42, .3, .05] : [.2, -.2, .22]; st.hL = up ? [-.42, .3, .05] : [-.2, -.2, .22]; if (b.i === 0) st[b.f === 'R' ? 'hL' : 'hR'] = b.f === 'R' ? [-.2, -.2, .22] : [.2, -.2, .22]; }

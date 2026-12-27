@@ -28,3 +28,5 @@ Mở `http://localhost:8080`.
 - Hai nhân vật là hư cấu, dựng từ dữ liệu MakeHuman (CC0) qua gói npm `ara3d-data`.
 - three.js: giấy phép MIT.
 - Bài tập tổng hợp từ kỹ thuật step phổ thông. Đây không phải giáo trình StepHi.
+
+Mức nâng cao (tuần 5, buổi 13 đến 16): bước xoay, chữ L, chùng chân trên bục, bước dọc bục. Lộ trình 12 buổi cho người mới giữ nguyên.

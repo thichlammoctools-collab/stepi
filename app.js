@@ -55,9 +55,10 @@ const bindLevel = (r, cb) => $$('[data-lv]', r).forEach(b => b.onclick = () => {
 function phases(p) { const m = new Map(); p.forEach(g => { if (g.phase === 'Chuẩn bị') return; const k = g.phase === 'Tập chuỗi' || g.phase === 'Ghép chuỗi' ? 'Tập chuỗi' : g.phase; m.set(k, (m.get(k) || 0) + segSecs(g)); }); return [...m]; }
 const planBars = p => { const a = phases(p), mx = Math.max(...a.map(x => x[1])); return `<div class="plan">${a.map(([n, s]) => `<div><span>${n}</span><i style="width:${Math.max(6, s / mx * 100)}%"></i><span>${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}</span></div>`).join('')}</div>`; };
 const weekMin = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return Math.round(S.log.filter(l => l.t >= d.getTime()).reduce((a, l) => a + l.m, 0)); };
+const libBtn = id => `<button data-m="${id}">${mapSVG(S.level)}<b>${MOVES[id].name}</b><span class="soft sm">${sizeOf(id)} nhịp</span></button>`;
 const VIEWS = {
   home(n) {
-    cur = n ?? nextUp(); const s = SESSIONS[cur], p = plans[cur], r = load(RK, null), ok = r && r.s < 12 && Date.now() - r.t < 3 * 36e5, wm = weekMin();
+    cur = n ?? nextUp(); const s = SESSIONS[cur], p = plans[cur], r = load(RK, null), ok = r && r.s < SESSIONS.length && Date.now() - r.t < 3 * 36e5, wm = weekMin();
     $('#view').innerHTML = `<section class="hero"><div class="stage">${coachPick()}</div><div class="txt"><h1>${s.name}</h1><p>Buổi ${cur + 1}, tuần ${s.week}. ${s.goal}. Khoảng ${minutes(p)} phút.</p><button class="btn" id="start">${ic('play')}Bắt đầu buổi ${cur + 1}</button>${ok ? `<button class="btn" id="resume" style="margin-top:10px;background:#fff!important;color:#2a1238!important">Tập tiếp buổi ${r.s + 1} đang dở</button>` : ''}</div></section>
     <section class="pad two stack"><div class="stack"><h2>Bạn tập ở mức nào?</h2>${levelPick()}<p class="soft sm">Người mới, đau gối hoặc hay chao thì chọn mức sàn. Đây là mức chính thức, cùng nhịp cùng bài.</p></div>
     <div class="stack"><h2>Trong buổi này</h2>${planBars(p)}<p><b>Nhớ một điều:</b> ${s.focus}.</p></div>
@@ -67,13 +68,13 @@ const VIEWS = {
     bindLevel($('#view')); mount($('.stage')); if (stage) { stage.muscles(false); stage.view(3.5); stage.mood = .9; } demo(s.combos[0] ? comboIds(s.combos[0][0]) : ['basic'], 100);
   },
   path() {
-    const nx = nextUp(), done = SESSIONS.filter((_, i) => isDone(i)).length, T = ['Làm quen', 'Tăng nhịp', 'Đổi hướng', 'Nối chuỗi, thêm tay'];
-    $('#view').innerHTML = `<section class="pad top"><h1>12 buổi trong 4 tuần</h1><p class="soft" style="margin-top:8px">Mỗi tuần ba buổi, cách nhau ít nhất một ngày. Bạn đã xong ${done} buổi.</p>${[1, 2, 3, 4].map(w => `<div class="wk"><h2>Tuần ${w}: ${T[w - 1]}</h2>${SESSIONS.map((s, i) => s.week !== w ? '' : `<button class="ses ${isDone(i) ? 'done' : i === nx ? 'now' : ''}" data-s="${i}"><span class="num">${isDone(i) ? ic('tick') : i + 1}</span><span class="grow"><b>${s.name}</b><span class="soft sm">${s.goal}</span></span><span class="mn">${minutes(plans[i])} phút</span></button>`).join('')}</div>`).join('')}<p class="soft" style="margin-top:22px">Chưa theo kịp thì tập lại buổi đó. Sang buổi mới khi bạn giữ được nhịp và khớp không đau.</p></section>`;
+    const nx = nextUp(), done = SESSIONS.filter((_, i) => isDone(i)).length, T = ['Làm quen', 'Tăng nhịp', 'Đổi hướng', 'Nối chuỗi, thêm tay', 'Nâng cao'];
+    $('#view').innerHTML = `<section class="pad top"><h1>12 buổi nền, 4 buổi nâng cao</h1><p class="soft" style="margin-top:8px">Mỗi tuần ba buổi, cách nhau ít nhất một ngày. Bạn đã xong ${done} buổi. Tuần 5 chỉ tập khi 12 buổi đầu đã thuộc.</p>${[1, 2, 3, 4, 5].map(w => `<div class="wk"><h2>Tuần ${w}: ${T[w - 1]}</h2>${SESSIONS.map((s, i) => s.week !== w ? '' : `<button class="ses ${isDone(i) ? 'done' : i === nx ? 'now' : ''}" data-s="${i}"><span class="num">${isDone(i) ? ic('tick') : i + 1}</span><span class="grow"><b>${s.name}</b><span class="soft sm">${s.goal}</span></span><span class="mn">${minutes(plans[i])} phút</span></button>`).join('')}</div>`).join('')}<p class="soft" style="margin-top:22px">Chưa theo kịp thì tập lại buổi đó. Sang buổi mới khi bạn giữ được nhịp và khớp không đau.</p></section>`;
     $$('[data-s]').forEach(b => b.onclick = () => show('home', +b.dataset.s));
   },
   lib() {
-    $('#view').innerHTML = `<section class="pad top stack"><h1>Chín động tác nền</h1><p class="soft">Chạm vào một động tác để xem chậm từng nhịp. <b style="color:var(--R)">P</b> là chân phải, <b style="color:light-dark(#1a57f0,#8fb0ff)">T</b> là chân trái.</p><div class="lib">${LIB.map(id => `<button data-m="${id}">${mapSVG(S.level)}<b>${MOVES[id].name}</b><span class="soft sm">${sizeOf(id)} nhịp</span></button>`).join('')}</div></section>`;
-    $$('[data-m]').forEach(b => { const st = Pose.compile({ kind: 'beat', beats: expand([b.dataset.m]).beats }, H()), k = { knee: 1, curl: 1, repeat: 1, over: 2, tap: 0, march: 1 }[b.dataset.m] ?? 1; drawMap($('.map', b), st[k], st[k + 1]); b.onclick = () => show('move', b.dataset.m); });
+    $('#view').innerHTML = `<section class="pad top stack"><h1>Chín động tác nền</h1><p class="soft">Chạm vào một động tác để xem chậm từng nhịp. <b style="color:var(--R)">P</b> là chân phải, <b style="color:light-dark(#1a57f0,#8fb0ff)">T</b> là chân trái.</p><div class="lib">${LIB.map(libBtn).join('')}</div><h2>Nâng cao</h2><p class="soft">Tập khi các động tác nền đã thuộc, bắt đầu ở mức sàn.</p><div class="lib">${LIB2.map(libBtn).join('')}</div></section>`;
+    $$('[data-m]').forEach(b => { const st = Pose.compile({ kind: 'beat', beats: expand([b.dataset.m]).beats }, H()), k = { knee: 1, curl: 1, repeat: 1, over: 2, tap: 0, march: 1, turn: 0, lshape: 0, lunge: 2, straddle: 2 }[b.dataset.m] ?? 1; drawMap($('.map', b), st[k], st[k + 1]); b.onclick = () => show('move', b.dataset.m); });
   },
   move(id) {
     const m = MOVES[id]; let sp = 1, lead = 'R';

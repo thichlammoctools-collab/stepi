@@ -32,18 +32,35 @@ const MOVES = {
     steps: [S('R', 'lên', .02, .08, 'd', { yaw: -1.35 }), S('L', 'lên', -.02, -.09, 'd', { yaw: -1.35 }), S('R', 'xuống', .02, .44, 'd', { yaw: -1.35 }), S('L', 'chạm', -.02, .28, 't', { yaw: -1.35 }),
       S('L', 'lên', -.02, -.09, 'd', { yaw: -1.35 }), S('R', 'lên', .02, .08, 'd', { yaw: -1.35 }), S('L', 'xuống', -.11, HOME_Z, 'd', { yaw: -.6 }), S('R', 'xuống', .11, HOME_Z, 'd', { yaw: 0 })],
     how: 'Xoay ngang người, bước lên rồi xuống phía bên kia bục, chạm chân, sau đó đi về. Lần sau tự đổi chân dẫn.', tip: 'Xuống hẳn sàn rồi mới xoay người', err: 'Xoay người khi một chân còn chịu lực trên bục.', easy: 'Đi ngang qua vị trí bục, trên sàn.' },
+  turn: { name: 'Bước xoay', flip: true, say: 'Bước xoay, chân phải dẫn', sayL: 'Bước xoay, chân trái dẫn',
+    steps: [S('R', 'lên', .26, 0, 'd', { yaw: .25 }), S('L', 'lên', -.22, 0, 'd', { yaw: -.15 }), S('R', 'xoay xuống', .07, HOME_Z, 'd', { yaw: -.6 }), S('L', 'chạm', -.13, HOME_Z, 't', { yaw: -.6 })],
+    how: 'Lên bục mở rộng, rồi xoay nhẹ người khi bước xuống, chân sau chạm sàn. Lần sau xoay về phía kia.', tip: 'Xoay bằng cả hông, gối theo mũi chân', err: 'Xoay gối khi bàn chân còn dính mặt bục.', easy: 'Bước ngang rồi xoay nhẹ, trên sàn.' },
+  lshape: { name: 'Bước chữ L', flip: true, say: 'Chữ L, sang phải trước', sayL: 'Chữ L, sang trái trước',
+    steps: [S('R', 'ngang', .45, HOME_Z), S('L', 'chạm', .24, HOME_Z, 't'), S('L', 'ngang về', -.11, HOME_Z), S('R', 'chạm', .11, HOME_Z, 't'), S('R', 'lên', .05, 0), S('L', 'nâng gối', -.13, 0, 'k'), S('L', 'xuống', -.11, HOME_Z), S('R', 'xuống', .11, HOME_Z)],
+    how: 'Đi ngang một bước trên sàn rồi về giữa, sau đó lên bục nâng gối. Đường đi giống chữ L.', tip: 'Về đúng giữa bục rồi mới bước lên', err: 'Bước lên khi còn lệch khỏi giữa bục.', easy: 'Bước ngang, nâng gối trên sàn.' },
+  lunge: { name: 'Chùng chân trên bục', flip: false, say: 'Lên bục rồi chùng chân, chân phải trước', sayL: 'Lên bục rồi chùng chân, chân trái trước',
+    steps: [S('R', 'lên', .1, .02), S('L', 'lên', -.1, .02), S('R', 'chùng', .1, -.46, 't'), S('R', 'thu về', .1, .02), S('L', 'chùng', -.1, -.46, 't'), S('L', 'thu về', -.1, .02), S('R', 'xuống', .11, HOME_Z), S('L', 'xuống', -.11, HOME_Z)],
+    how: 'Đứng trên bục, đưa một mũi chân chạm sàn phía sau và hạ hông vừa phải, rồi thu về. Đổi bên.', tip: 'Trọng lượng ở chân trên bục, gối không quá mũi chân', err: 'Dồn cả người xuống chân phía sau.', easy: 'Chùng chân trên sàn, biên độ nhỏ.' },
+  straddle: { name: 'Bước dọc bục', flip: false, say: 'Xoay ngang người, bước dọc bục',
+    steps: [S('R', 'lên', .02, -.08, 'd', { yaw: 1.45 }), S('L', 'lên', -.02, .09, 'd', { yaw: 1.45 }), S('R', 'xuống bên', .02, -.33, 'd', { yaw: 1.45 }), S('L', 'xuống bên', -.02, .33, 'd', { yaw: 1.45 }),
+      S('R', 'lên', .02, -.08, 'd', { yaw: 1.45 }), S('L', 'lên', -.02, .09, 'd', { yaw: 1.45 }), S('R', 'xuống', .11, HOME_Z, 'd', { yaw: .6 }), S('L', 'xuống', -.11, HOME_Z, 'd', { yaw: 0 })],
+    how: 'Xoay ngang, lên bục, bước xuống hai bên bục rồi bước lên lại và đi về.', tip: 'Nhìn mép bục trước khi đặt chân', err: 'Đặt chân sát mép nên vướng bục khi bước lên.', easy: 'Bước rộng rồi khép lại, trên sàn.' },
   change: { name: 'Đổi chân dẫn', flip: true, say: 'Giữ chân, đổi chân dẫn', hidden: true,
     steps: [S('R', 'bước', .11, HOME_Z, 'd', { lift: .1 }), S('L', 'bước', -.11, HOME_Z, 'd', { lift: .1 }), S('R', 'bước', .11, HOME_Z, 'd', { lift: .1 }), S('L', 'chạm', -.11, HOME_Z, 't')],
     how: 'Ba bước rồi chạm, chân vừa chạm sẽ dẫn lượt sau.', tip: 'Chân vừa chạm sẽ dẫn lượt sau' }
 };
 const LIB = ['march', 'touch', 'tap', 'basic', 'vstep', 'knee', 'curl', 'repeat', 'over'];
+const LIB2 = ['turn', 'lshape', 'lunge', 'straddle'];
 
 // Chuỗi 32 nhịp: bốn cụm A B C D, mỗi cụm 8 nhịp.
 const COMBOS = {
   c0: { name: 'Chuỗi khởi đầu', blocks: [['basic', 'basic'], ['tap', 'tap'], ['basic', 'basic'], ['tap', 'change']] },
   c1: { name: 'Chuỗi 1: Làm quen', blocks: [['basic', 'basic'], ['vstep', 'vstep'], ['tap', 'tap'], ['knee', 'march']] },
   c2: { name: 'Chuỗi 2: Nhịp vui', blocks: [['vstep', 'vstep'], ['touch', 'touch'], ['curl', 'curl'], ['repeat']] },
-  c3: { name: 'Chuỗi 3: Qua bục', blocks: [['basic', 'basic'], ['over'], ['vstep', 'vstep'], ['knee', 'knee']] }
+  c3: { name: 'Chuỗi 3: Qua bục', blocks: [['basic', 'basic'], ['over'], ['vstep', 'vstep'], ['knee', 'knee']] },
+  a1: { name: 'Nâng cao 1: Xoay và qua bục', blocks: [['basic', 'basic'], ['over'], ['turn', 'turn'], ['knee', 'knee']] },
+  a2: { name: 'Nâng cao 2: Chữ L', blocks: [['lshape'], ['lshape'], ['basic', 'basic'], ['repeat']] },
+  a3: { name: 'Nâng cao 3: Chùng và dọc bục', blocks: [['lunge'], ['straddle'], ['basic', 'basic'], ['knee', 'march']] }
 };
 
 const STRETCH = [
@@ -71,7 +88,12 @@ const SESSIONS = [
   { week: 3, name: 'Chuỗi 3 trọn vẹn', goal: 'Ghép chuỗi 3 có đổi hướng', focus: 'Mắt nhìn chỗ sắp đặt chân', bpm: 118, learn: [], combos: [['c3', 12], ['c1', 10], ['c2', 8]], drill: true },
   { week: 4, name: 'Nối chuỗi 1 và 2', goal: 'Tập liền 64 nhịp', focus: 'Nghe nhạc để biết lúc đổi', bpm: 118, learn: [], combos: [['c1+c2', 8], ['c3', 12], ['c1+c2', 5]] },
   { week: 4, name: 'Chân thuộc, thêm tay', goal: 'Thêm tay cho các chuỗi đã thuộc', focus: 'Rối thì bỏ tay, giữ chân', bpm: 118, learn: [], combos: [['c1+c2', 8], ['c2', 10], ['c3', 12]], arms: true },
-  { week: 4, name: 'Buổi tốt nghiệp', goal: 'Tập đủ ba chuỗi trong một buổi', focus: 'Đúng sức, đều nhịp, vui', bpm: 118, learn: [], combos: [['c1', 12], ['c2', 12], ['c3', 12], ['c1+c2', 6]], arms: true }
+  { week: 4, name: 'Buổi tốt nghiệp', goal: 'Tập đủ ba chuỗi trong một buổi', focus: 'Đúng sức, đều nhịp, vui', bpm: 118, learn: [], combos: [['c1', 12], ['c2', 12], ['c3', 12], ['c1+c2', 6]], arms: true },
+  // Mức nâng cao: chỉ tập khi 12 buổi đầu đã thuộc
+  { week: 5, name: 'Xoay nhẹ', goal: 'Thêm bước xoay, ghép với qua bục', focus: 'Nhấc bàn chân rồi mới xoay', bpm: 114, learn: ['over', 'turn'], combos: [['a1', 10]], drill: true },
+  { week: 5, name: 'Đường chữ L', goal: 'Thêm bước chữ L', focus: 'Về giữa bục rồi mới lên', bpm: 116, learn: ['lshape'], combos: [['a2', 10]], drill: true },
+  { week: 5, name: 'Chùng và dọc bục', goal: 'Thêm chùng chân và bước dọc bục', focus: 'Gối không quá mũi chân', bpm: 114, learn: ['lunge', 'straddle'], combos: [['a3', 10]], drill: true },
+  { week: 5, name: 'Thử thách nâng cao', goal: 'Tập đủ ba chuỗi nâng cao', focus: 'Mệt thì quay về bản dễ', bpm: 118, learn: [], combos: [['a1', 10], ['a2', 8], ['a3', 8]], arms: true }
 ];
 
 // Nhóm cơ: tên, và cơ chính / cơ hỗ trợ của từng động tác.
@@ -80,20 +102,21 @@ const WORK = {
   march: [['hip', 'calf'], ['core']], change: [['hip', 'calf'], ['core']], touch: [['abd'], ['quad', 'calf']], tap: [['hip'], ['quad', 'core']],
   basic: [['quad', 'glute'], ['calf', 'ham']], vstep: [['quad', 'glute', 'abd'], ['calf']], knee: [['quad', 'glute', 'hip'], ['core']],
   curl: [['quad', 'glute', 'ham'], ['calf']], repeat: [['quad', 'glute', 'hip'], ['core']], over: [['quad', 'glute', 'abd'], ['calf']],
+  turn: [['quad', 'glute', 'abd'], ['calf', 'core']], lshape: [['quad', 'glute', 'hip'], ['abd', 'core']], lunge: [['quad', 'glute'], ['ham', 'calf', 'core']], straddle: [['quad', 'glute', 'abd'], ['calf']],
   calf: [['calf'], []], quad: [['quad'], ['hip']], ham: [['ham'], ['calf']], glute: [['glute'], []], chest: [['chest', 'sho'], []]
 };
 // Cơ làm việc trong lúc đi tới nhịp b. Khoá = cơ + bên (R, L); cơ thân không có bên.
 function muscles(b, prevUp, pose) {
   if (!b) { const n = (pose || '').replace(/[RL]$/, ''), k = (pose || '').slice(-1), o = {}; if (WORK[n] && n !== 'chest') { WORK[n][0].forEach(m => o[m + k] = 1); WORK[n][1].forEach(m => o[m + k] = .5); } if (n === 'chest') Object.assign(o, { chest: 1, shoR: .8, shoL: .8 }); return o; }
-  const f = b.f, s = f === 'R' ? 'L' : 'R', o = {}, w = b.lab, step = ['basic', 'vstep', 'knee', 'curl', 'repeat', 'over'].includes(b.id);
+  const f = b.f, s = f === 'R' ? 'L' : 'R', o = {}, w = b.lab, step = ['basic', 'vstep', 'knee', 'curl', 'repeat', 'over', 'turn', 'lunge', 'straddle'].includes(b.id) || b.id === 'lshape' && b.i > 3;
   if (b.k === 'k') Object.assign(o, { ['hip' + f]: 1, ['quad' + s]: .8, ['glute' + s]: .9, core: .7 });
   else if (b.k === 'c') Object.assign(o, { ['ham' + f]: 1, ['quad' + s]: .8, ['glute' + s]: .8, ['calf' + s]: .5 });
   else if (step && w.startsWith('lên')) prevUp ? Object.assign(o, { ['quad' + s]: 1, ['glute' + s]: 1, ['calf' + s]: .5, ['ham' + s]: .45 }) : Object.assign(o, { ['calf' + s]: .8, ['quad' + f]: .7, ['glute' + f]: .6 });
   else if (step) prevUp ? Object.assign(o, { ['quad' + s]: 1, ['glute' + s]: .7, ['calf' + f]: .5 }) : Object.assign(o, { ['quad' + s]: .5, ['calf' + s]: .5 });
-  else if (b.id === 'touch') Object.assign(o, { ['abd' + (b.k === 'd' ? f : s)]: 1, ['abd' + (b.k === 'd' ? s : f)]: .6, ['quad' + (b.k === 'd' ? f : s)]: .5, ['calf' + s]: .5 });
+  else if (b.id === 'touch' || b.id === 'lshape') Object.assign(o, { ['abd' + (b.k === 'd' ? f : s)]: 1, ['abd' + (b.k === 'd' ? s : f)]: .6, ['quad' + (b.k === 'd' ? f : s)]: .5, ['calf' + s]: .5 });
   else if (b.id === 'tap') Object.assign(o, { ['hip' + f]: b.k === 't' ? 1 : .4, ['quad' + s]: .5, core: .5 });
   else Object.assign(o, { ['hip' + f]: .8, ['calf' + s]: .7, core: .4 });
-  if (step && (b.id === 'vstep' || b.id === 'over')) { o['abd' + f] = .8; o['abd' + s] = .5; }
+  if (step && ['vstep', 'over', 'turn', 'straddle'].includes(b.id)) { o['abd' + f] = .8; o['abd' + s] = .5; }
   return o;
 }
 const sizeOf = id => MOVES[id].steps.length;
@@ -183,4 +206,4 @@ function buildSession(s) {
 }
 const segSecs = g => g.count * 60 / g.bpm;
 const minutes = t => Math.round(t.reduce((a, g) => a + segSecs(g), 0) / 60);
-if (typeof module !== 'undefined') module.exports = { MOVES, LIB, COMBOS, SESSIONS, buildSession, expand, minutes, comboIds, segSecs, muscles, WORK, MUS };
+if (typeof module !== 'undefined') module.exports = { MOVES, LIB, LIB2, COMBOS, SESSIONS, buildSession, expand, minutes, comboIds, segSecs, muscles, WORK, MUS };
