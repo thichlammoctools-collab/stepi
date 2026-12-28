@@ -20,7 +20,7 @@ Mở `http://localhost:8080`.
 | `stage.js`, `coach.js` | Bục, tư thế và hai người hướng dẫn 3D |
 | `nhan-vat/` | Dữ liệu hai nhân vật |
 | `nguoi-that/` | Hình người thật cho Bước cơ bản, không có trong repository; thiếu thì ứng dụng tự ẩn lựa chọn "Người thật" |
-| `cong-cu-dung-nhan-vat/` | Script Python dựng nhân vật: `python3 run.py nam` (hoặc nu) rồi `python3 anat.py nhan-vat/nam.js nhan-vat` để vẽ cơ kiểu giải phẫu |
+| `cong-cu-dung-nhan-vat/` | Script Python dựng nhân vật: `python3 run.py nam` (hoặc nu) rồi `python3 anat.py nhan-vat/nam.js nhan-vat` để vẽ cơ kiểu giải phẫu, `python3 giay.py nhan-vat` (GOC=thư mục giày gốc) để vẽ giày; ngón xòe/chỉ: dựng thêm với `GRIP=xoe` và `GRIP=chi` rồi `python3 cu_dong.py` |
 | `three.min.js` | three.js r147 |
 
 ## Nguồn và giấy phép

@@ -20,6 +20,7 @@ const Sound = (() => {
   return {
     set, init, get ok() { return ctx && ctx.state === 'running'; },
     vol(v) { set.music = v; if (music) music.gain.value = v; },
+    get ctx() { return ctx; },
     // half: chỉ số nửa nhịp trong đoạn; in: còn bao nhiêu giây nữa thì tới
     half(g, half, inS) {
       if (!this.ok) return; const t = ctx.currentTime + Math.max(0, inS), beat = half >> 1, off = half & 1, c = CH[(beat >> 3) & 3];
@@ -39,10 +40,36 @@ const Voice = (() => {
   const sy = window.speechSynthesis; let v = null;
   const find = () => { if (!sy) return; const a = sy.getVoices().filter(x => /^vi/i.test(x.lang)); v = a.find(x => /linh|natural|google/i.test(x.name)) || a[0] || null; };
   if (sy) { find(); try { sy.addEventListener('voiceschanged', find); } catch (e) { sy.onvoiceschanged = find; } }
+  // Huấn luyện viên nam đọc bằng file đã thu (giong.js); giọng nữ, hoặc câu chưa thu, dùng giọng của máy.
+  const norm = s => s.normalize('NFC').toLowerCase().trim();
+  const bank = new Map(Object.entries(window.GIONG || {}).map(([k, n]) => [norm(k), n]));
+  const keys = [...bank.keys()].sort((a, b) => b.length - a.length);
+  const split = t => { // tách câu thành các đoạn đã thu; thiếu một đoạn thì trả về null
+    const out = [];
+    for (let s of norm(t).split(/\.(?:\s+|$)/)) while ((s = s.trim())) { const k = keys.find(k => s === k || s.startsWith(k + ' ')); if (!k) return null; out.push(bank.get(k)); s = s.slice(k.length); }
+    return out.length ? out : null;
+  };
+  const cache = new Map(), live = new Set(); let gen = 0, tail = 0, chain = Promise.resolve();
+  const load = n => { if (!cache.has(n)) { const p = fetch(`giong/nam/${n}.mp3`).then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }).then(b => new Promise((ok, no) => Sound.ctx.decodeAudioData(b, ok, no))); p.catch(() => cache.delete(n)); cache.set(n, p); } return cache.get(n); };
+  const tts = (t, now) => { if (!sy) return; find(); if (!v) return; if (now !== false) sy.cancel(); const u = new SpeechSynthesisUtterance(t); u.voice = v; u.lang = v.lang; u.rate = 1.08; u.volume = 1; sy.speak(u); };
+  function stop() { gen++; tail = 0; chain = Promise.resolve(); live.forEach(s => { try { s.stop(); } catch (e) {} }); live.clear(); sy && sy.cancel(); }
   return {
-    get has() { find(); return !!v; },
-    say(t, now) { if (!Sound.set.voice || !sy || !t) return; find(); if (!v) return; if (now !== false) sy.cancel(); const u = new SpeechSynthesisUtterance(t); u.voice = v; u.lang = v.lang; u.rate = 1.08; u.volume = 1; sy.speak(u); },
-    stop() { sy && sy.cancel(); }
+    who: () => 'nu',
+    get male() { return this.who() === 'nam' && bank.size > 0 && !!(window.AudioContext || window.webkitAudioContext); },
+    get has() { find(); return this.male || !!v; },
+    say(t, now) {
+      if (!Sound.set.voice || !t) return;
+      const ids = this.male && split(t); if (ids) Sound.init();
+      if (now !== false) stop();
+      if (!ids || !Sound.ctx) return tts(t, now);
+      const g = gen;
+      chain = chain.then(() => Promise.all(ids.map(load))).then(bufs => {
+        if (g !== gen) return; const c = Sound.ctx; let at = Math.max(c.currentTime + .02, tail);
+        bufs.forEach(b => { const s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.onended = () => live.delete(s); live.add(s); s.start(at); at += b.duration + .18; });
+        tail = at;
+      }).catch(() => { if (g === gen) tts(t, false); });
+    },
+    stop
   };
 })();
 

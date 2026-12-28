@@ -1,3 +1,4 @@
+import os
 # Dựng nhân vật: hình người MakeHuman (CC0) -> khung xương của Pose, quần áo, tóc, vùng cơ, xuất tệp gọn.
 import mh,pk,numpy as np,json,base64,io,sys
 from PIL import Image
@@ -52,16 +53,17 @@ def make(cfg):
             P=G[par[n]] if par[n] else np.eye(4); L=np.eye(4)
             if n.startswith('finger'):
                 f,k=int(n[6]),int(n[8]); s=n[-1]; d=nz(Tl[n]-H[n]); kn=H['finger2-1.'+s]-H['finger5-1.'+s]; ax=nz(kn)
-                a=curl[k-1]*(.9+.05*f) if f>1 else [.14,.34,.34][k-1]*cfg.get('thumb',1)
+                cu=curl[f] if isinstance(curl,dict) else curl
+                a=cu[k-1]*(.9+.05*f) if f>1 else [.14,.34,.34][k-1]*cfg.get('thumb',1)*(cu[0]>0 if isinstance(curl,dict) else 1)
                 wd=nz(H['finger3-1.'+s]-H['wrist.'+s]); sg=1 if s=='L' else -1
                 R=rot(ax,a*cfg.get('csg',1)*sg)
                 if k==1 and f!=3: # khép các ngón lại
                     to=nz(Tl['finger3-1.'+s]-H['finger3-1.'+s]) if f>1 else nz(Tl['finger2-1.'+s]-H['finger2-1.'+s])
                     c_=np.cross(d,to); ang=np.arctan2(np.linalg.norm(c_),d@to)
                     if ang>1e-4: R=R@rot(c_,ang*((close*1.3 if f==5 else close) if f>1 else .5))
-                if f==1 and cfg.get('aim'): # ngón cái tựa lên đốt giữa ngón trỏ
+                if f==1 and cfg.get('aim') and a: # ngón cái tựa lên đốt giữa ngón trỏ
                     R=np.eye(3)
-                    R1=rot(ax,curl[0]*(.9+.05*2)*cfg.get('csg',1)*sg); p0=H['finger2-1.'+s]
+                    R1=rot(ax,(curl[2] if isinstance(curl,dict) else curl)[0]*(.9+.05*2)*cfg.get('csg',1)*sg); p0=H['finger2-1.'+s]
                     tgt=p0+R1@(H['finger2-2.'+s]-p0)
                     kv=nz(H['finger2-1.'+s]-H['finger5-1.'+s]); tgt=tgt+kv*cfg.get('side',0.)
                     d0=nz(Tl['finger1-3.'+s]-H['finger1-1.'+s]); d1=nz(tgt-H['finger1-1.'+s]); c_=np.cross(d0,d1); ang=np.arctan2(np.linalg.norm(c_),d0@d1)
@@ -77,11 +79,14 @@ def make(cfg):
     pose=poser(cfg.get('curl',[.5,.78,.5]),2.1); G_=poser.G
     pt=lambda n,p:(G_[n]@np.append(p,1))[:3]
     fing={(s,f):[pt(f'finger{f}-{k}.{s}',H[f'finger{f}-{k}.{s}']) for k in (1,2,3)]+[pt(f'finger{f}-3.{s}',Tl[f'finger{f}-3.{s}'])] for s in 'LR' for f in range(1,6)}
-    vg=poser([1.0,1.25,.85],.95)(v0)
+    G1=os.environ.get('GRIP'); o=[-.28,-.38,-.26]; c_=[1.0,1.25,.85]
+    vg=(poser({f:o for f in range(1,6)},-1.1) if G1=='xoe' else poser({1:c_,2:o,3:c_,4:c_,5:c_},.95) if G1=='chi' else poser(c_,.95))(v0)
     v0=pose(v0); vb=pose(vb); vs=pose(vs); vt=pose(vt)
     f=np.array([-1,1,-1.]); v0=v0*f; vb=vb*f; vs=vs*f; vt=vt*f; vg=vg*f; H={k:x*f for k,x in H.items()}; Tl={k:x*f for k,x in Tl.items()}
     hip=(H['upperleg01.L']+H['upperleg01.R'])/2; leg=np.mean([np.linalg.norm(H['lowerleg01.'+s]-H['upperleg01.'+s])+np.linalg.norm(H['foot.'+s]-H['lowerleg01.'+s]) for s in 'LR']); S=.87/leg
-    X=lambda p:(p-hip)*S; v0=X(v0); vb=X(vb); vs=X(vs); vt=X(vt); vg=X(vg); H={k:X(x) for k,x in H.items()}; Tl={k:X(x) for k,x in Tl.items()}
+    X=lambda p:(p-hip)*S; v0=X(v0); vb=X(vb); vs=X(vs); vt=X(vt); vg=X(vg)
+    if os.environ.get('GRIP') in('xoe','chi'): vg=v0+(vg-v0)*.25
+    H={k:X(x) for k,x in H.items()}; Tl={k:X(x) for k,x in Tl.items()}
     # khớp cũ -> khớp mới theo đúng số đo của Pose
     old={},{}; O={}; N={}; O['pel']=N['pel']=np.zeros(3); shy=np.mean([H['upperarm01.'+s][1] for s in 'LR']); ts=.46/shy
     O['spi']=H['spine04']; N['spi']=O['spi']*[1,ts,1]; O['che']=np.array([0,.34/ts,H['spine02'][2]]); N['che']=np.array([0,.34,O['che'][2]]); 

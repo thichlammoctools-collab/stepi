@@ -44,12 +44,15 @@ const Pose = (() => {
   function compile(g, h) {
     if (g.kind === 'hold') return [stretch(g.pose)];
     let st = base(h); const out = [];
+    if (g.beats[0].id === 'basic' && g.beats[g.beats.length - 1].id === 'basic') { st.R.x += .03; st.L.x -= .03; st.R.yaw += .02; st.L.yaw -= .02; }
     for (const b of g.beats) {
       st = JSON.parse(JSON.stringify(st));
       const stand = st[b.f === 'R' ? 'L' : 'R']; st.mus = muscles(b, onBench(stand.x, stand.z)); const coTay = TAY ?? g.arms; if (coTay && !['march', 'tap', 'over', 'change'].includes(b.id)) st.mus.shoR = st.mus.shoL = .7;
       const F = st[b.f], o = b.f === 'R' ? 'L' : 'R', sup = st[o], sx = b.f === 'R' ? 1 : -1, y0 = onBench(b.x, b.z) ? h : 0;
       st.yaw = b.yaw; st.lift = b.lift || 0; st.move = b.f;
-      Object.assign(F, { x: b.x, z: b.z, y: y0, p: 0, yaw: b.yaw + b.ty });
+      const nen = b.id === 'basic', re = b.f === 'R' ? 1 : -1; // bước cơ bản: hai bàn chân gần song song, rộng hơn hông một chút
+      Object.assign(F, { x: b.x + (nen ? .03 * re : 0), z: b.z, y: y0, p: 0, yaw: b.yaw + b.ty + (nen ? .02 * re : 0) });
+      st.id = b.id; st.i = b.i; st.lead = b.lead; st.tuNhien = nen; st.vung = nen && !coTay; st.kp = nen ? { R: [.07, 0, 1], L: [-.07, 0, 1] } : undefined;
       if (b.k === 't') { F.p = .55; if (b.z > -.2 && b.z < 0) F.z = b.z - .06; }
       if (b.k === 'k') Object.assign(F, { x: sup.x + sx * .17, z: sup.z + .33, y: sup.y + .44, p: .35 });
       if (b.k === 'c') Object.assign(F, { x: sup.x + sx * .17, z: sup.z - .37, y: sup.y + .4, p: 1.35 });
@@ -97,7 +100,26 @@ const Pose = (() => {
   }
   function hands(get, t) { const k = Math.floor(t), u = t - k, P = get(k - 1), A = get(k), B = get(k + 1), N = get(k + 2), g = h => A[h].map((v, i) => sp(P[h][i], v, B[h][i], N[h][i], u, .5)); return [g('hR'), g('hL')]; }
   const TAP3 = [[-.2, .2], [-.1, .2], [0, .2], [.1, .2], [.2, .2]];
+  // Bước cơ bản chuyển động theo người thật (duyệt 28/12): dồn người sang chân trụ, nhún, nhấc gối, hông và vai xoay ngược, tay đánh ngược chân.
   function sample(get, u) {
+    const o = mau(get, u), A = get(0), B = get(1), wa = A.tuNhien ? 1 : 0, wb = B.tuNhien ? 1 : 0; if (!wa && !wb) return o;
+    const w = L(wa, wb, ez(u)), S = wb ? B : A, t = (wb ? B.i : A.i + 1) + u, g = S.lead === 'L' ? -1 : 1, P = Math.PI, cos = Math.cos, nhip = ((t % 4) + 4) % 4;
+    const tron = (a, b, k = w) => a + (b - a) * k;
+    o.px = tron(o.px, (mau(j => get(j + 1), u).px + o.px) / 2 - .062 * g * cos(P * (t - .35)));
+    o.py += w * (-.01 * bump(u, .4, 1) - .068 * bump(u, 0, .55));
+    if (B.move && !B.still) o[B.move].y += w * .085 * bump(u, .05, .95);
+    o.sw = tron(o.sw, -2.4 * g * cos(P * (t - .35))); o.hsw = tron(o.hsw, -2.4 * g * cos(P * (t - .35)));
+    o.tw = tron(o.tw, -.168 * g * cos(P * (t - .5))); o.htw = tron(o.htw, -.2 * g * cos(P * (t - .7))); o.live = tron(o.live, 1);
+    o.lean += w * (.03 + .1 * bump(nhip, -.1, 2.3)); o.hbob -= w * 1.6 * bump((t - .12 + 8) % 1, 0, .6);
+    const vung = L(A.vung ? 1 : 0, B.vung ? 1 : 0, ez(u)); if (!vung) return o; // đang bật "Thêm tay" thì giữ bài tay
+    let c = (cos(P * (t - .52)) + 1) / 2; c += (c * c * c * (c * (6 * c - 15) + 10) - c) * .4; if (g < 0) c = 1 - c;
+    const truoc = [.29, -.08, .34], giua = [.3, -.34, .05], sau = [.25, -.4, -.17], nay = .022 * bump((((t - .1) % 1) + 1) % 1, 0, .45);
+    const tay = (k, sx) => sau.map((v, i) => { const q = 2 * giua[i] - (v + truoc[i]) / 2, x = (1 - k) * (1 - k) * v + 2 * k * (1 - k) * q + k * k * truoc[i]; return i === 0 ? sx * x : i === 1 ? x - nay : x; });
+    const l = tay(c, -1), r = tay(1 - c, 1); o.hL = o.hL.map((v, i) => tron(v, l[i], vung)); o.hR = o.hR.map((v, i) => tron(v, r[i], vung));
+    const ban = k => ({ sap: -.6 * k * vung, gap: 0, lac: 0, xoe: (.35 - .1 * k) * vung, chi: 0, nam: 0 }); o.tay = { R: ban(1 - c), L: ban(c) };
+    return o;
+  }
+  function mau(get, u) {
     const A = get(0), B = get(1), f = ez((u - .1) / .9), o = {};
     for (const s of ['R', 'L']) {
       const a = A[s], c = B[s], up = c.y - a.y, air = B.k[s] === 'k' || B.k[s] === 'c', fy = up > .01 ? ez((u - .08) / .66) : up < -.01 ? ez((u - .3) / .7) : f;
@@ -154,6 +176,7 @@ const Pose = (() => {
       const [el, ha] = ik(sh, add(p, V(w.off[0], w.off[1], w.off[2])), UA, FA, add(add(V(0, -.7, 0), rt, (k === 'R' ? 1 : -1) * (w.out ?? .5)), fw, -.6));
       out.arm[k] = { sh, el, ha, dir: w.dir && nor(w.dir === 'thigh' ? sub(l.kn, l.hip) : V(...w.dir)) }; }
     out.grip = s.grip && { R: s.grip.clasp ? .5 : s.grip.R?.curl || 0, L: s.grip.clasp ? .5 : s.grip.L?.curl || 0 };
+    out.tay = s.tay;
     return out;
   }
   return { compile, sample, solve, stretch, base, shoulder(v) { SHW = v; }, tay(v) { TAY = v; }, armMus: id => [...new Set((ARM[ARMOF[id] || 'cuon'] || []).flatMap(a => Object.keys(a[1])))] };
@@ -165,10 +188,12 @@ function makeStage() {
   try { R = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); } catch (e) { return null; }
   const DPR = devicePixelRatio || 1; let q = 0; const RES = [2, 1.5, 1.2, 1]; R.setPixelRatio(Math.min(RES[0], DPR)); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.outputEncoding = T.sRGBEncoding;
   const sc = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, .1, 40), fcam = new T.PerspectiveCamera(22, 1, .05, 20);
-  sc.add(new T.HemisphereLight(0xffffff, 0xd99a40, .9));
-  const sun = new T.DirectionalLight(0xffffff, 1.15); sun.position.set(-1.8, 3.6, 2.2); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
-  Object.assign(sun.shadow.camera, { left: -1.5, right: 1.5, top: 2, bottom: -1.5, near: .5, far: 8 }); sun.shadow.bias = -.0008; sun.shadow.normalBias = .02; sc.add(sun);
-  const fill = new T.DirectionalLight(0xffffff, .55); sc.add(fill, fill.target); // sáng theo góc nhìn để mặt không bị tối
+  sc.add(new T.HemisphereLight(0xdfe6ff, 0x2a2420, .5));
+  // Đèn rọi tập trung: một chùm từ trên xuống người tập, xung quanh tối dần
+  const sun = new T.SpotLight(0xfff2da, 1.55, 9, .44, .65, 0); sun.position.set(-.9, 3.7, 1.5); sun.target.position.set(0, .55, 0); sc.add(sun.target); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, { near: 1, far: 8 }); sun.shadow.bias = -.0008; sun.shadow.normalBias = .02; sc.add(sun);
+  const fill = new T.DirectionalLight(0xffffff, .42); sc.add(fill, fill.target); // sáng theo góc nhìn để mặt không bị tối
+  const rim = new T.DirectionalLight(0xffd98a, .8); rim.position.set(1.6, 2.2, -2.4); sc.add(rim); // viền sáng tách người khỏi phông đen
   const M = (c, r = .75) => new T.MeshStandardMaterial({ color: new T.Color(c).convertSRGBToLinear(), roughness: r });
   const skin = M(0xc98a63), top = M(0xffffff), leg = M(0x5b2482), hair = M(0x1d0c18, .5), red = M(0xe32b1c, .5), blue = M(0x1a57f0, .5), sole = M(0xffffff);
   let root = sc; const mesh = (g, m, p = root) => { const o = new T.Mesh(g, m); o.castShadow = true; o.receiveShadow = true; p.add(o); return o; };
@@ -182,12 +207,28 @@ function makeStage() {
       for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) { const g = x.createRadialGradient(cx + dx, cy + dy, 0, cx + dx, cy + dy, r); g.addColorStop(0, `rgba(${c},.16)`); g.addColorStop(1, `rgba(${c},0)`); x.fillStyle = g; x.fillRect(cx + dx - r, cy + dy - r, 2 * r, 2 * r); } }
     for (let i = 0; i < 26000; i++) { x.fillStyle = rnd() < .6 ? `rgba(60,58,55,${.12 + rnd() * .3})` : `rgba(176,174,168,${.12 + rnd() * .3})`; const r = rnd() < .985 ? 1.2 : 2.6; x.fillRect(rnd() * w, rnd() * h, r, r); }
     x.fillStyle = 'rgba(70,68,64,.55)'; x.fillRect(0, 0, w, 3); x.fillRect(0, 0, 3, h); }); cement.repeat.set(3, 3);
-  const R0 = 3.4, floor = new T.Mesh(new T.CircleGeometry(R0, 64), new T.MeshStandardMaterial({ map: cement, roughness: .92 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; sc.add(floor);
+  const R0 = 3.4, LR = .92, LZ = 1.4, floor = new T.Mesh(new T.CircleGeometry(R0, 64), new T.MeshStandardMaterial({ map: cement, color: lin(0x565656), roughness: .92 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; sc.add(floor);
   const room = new T.Group(); sc.add(room);
-  const band = (y0, y1, c, rad = R0) => { const o = new T.Mesh(new T.CylinderGeometry(rad, rad, y1 - y0, 72, 1, true), flat(c, { side: T.BackSide })); o.position.y = (y0 + y1) / 2; room.add(o); };
-  band(0, .09, 0x10261f); band(.09, .5, 0x12302a); band(.5, .56, 0x3a84d8); band(.56, 2.7, 0xffd800); band(2.7, 2.76, 0x3a84d8); band(2.76, 7, 0x12302a);
-  new T.TextureLoader().load('phong/logo.webp', t => { t.encoding = T.sRGBEncoding; t.anisotropy = 8; const m = new T.MeshBasicMaterial({ map: t, transparent: true }), ring = flat(0x12302a);
-    for (let i = 0; i < 6; i++) { const a = .1 + i * Math.PI / 3, g = new T.Group(); g.position.set(Math.sin(a) * (R0 - .06), 1.2, -Math.cos(a) * (R0 - .06)); g.lookAt(0, 1.2, 0); g.add(new T.Mesh(new T.CircleGeometry(.56, 48), ring)); const p = new T.Mesh(new T.CircleGeometry(.52, 48), m); p.position.z = .005; g.add(p); room.add(g); } });
+  // Phông đen
+  const wall = new T.Mesh(new T.CylinderGeometry(R0, R0, 7, 72, 1, true), flat(0x030304, { side: T.BackSide })); wall.position.y = 3.5; room.add(wall);
+  // Logo sơn thẳng lên nền xi măng: chịu đèn và bóng đổ như sàn, hạt xi măng lộ qua lớp sơn, sơn mòn lỗ chỗ
+  const paintLogo = [];
+  new T.TextureLoader().load('phong/logo.webp', t => { const N = 1024;
+    const tex = paint(N, N, x => { let n = 11; const rnd = () => (n = n * 16807 % 2147483647) / 2147483647;
+      x.save(); x.beginPath(); x.arc(N / 2, N / 2, N / 2 - 6, 0, 7); x.clip(); x.drawImage(t.image, 0, 0, N, N); x.restore();
+      x.globalCompositeOperation = 'multiply'; x.globalAlpha = .55; x.drawImage(cement.image, 0, 0, N, N); x.fillStyle = '#e4e0d6'; x.globalAlpha = .1; x.fillRect(0, 0, N, N); // hạt xi măng ăn qua sơn
+      x.globalCompositeOperation = 'destination-in'; x.globalAlpha = 1; { const c = document.createElement('canvas'); c.width = c.height = N; const y = c.getContext('2d'); y.fillStyle = 'rgba(0,0,0,.93)'; y.beginPath(); y.arc(N / 2, N / 2, N / 2 - 6, 0, 7); y.fill(); y.globalCompositeOperation = 'destination-out';
+        for (let i = 0; i < 9000; i++) { y.globalAlpha = .25 + rnd() * .75; y.beginPath(); y.arc(rnd() * N, rnd() * N, rnd() < .985 ? .8 + rnd() * 2.2 : 4 + rnd() * 7, 0, 7); y.fill(); } // lỗ rỗ, chỗ sơn bong
+        for (let i = 0; i < 90; i++) { const cx = rnd() * N, cy = rnd() * N, r = 30 + rnd() * 110, g = y.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, `rgba(0,0,0,${.15 + rnd() * .3})`); g.addColorStop(1, 'rgba(0,0,0,0)'); y.globalAlpha = 1; y.fillStyle = g; y.fillRect(cx - r, cy - r, 2 * r, 2 * r); } // mảng phai
+        x.drawImage(c, 0, 0); } });
+    tex.wrapS = tex.wrapT = T.ClampToEdgeWrapping; tex.anisotropy = 8;
+    const m = new T.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: .95, color: lin(0xffffff) });
+    // hai hình ở hai phía người tập, mỗi hình xuôi chữ khi nhìn từ phía đối diện; chỉ hiện hình ở phía xa máy quay
+    for (const k of [1, -1]) { const g = new T.Group(); g.position.z = -k * LZ; g.rotation.y = k > 0 ? 0 : Math.PI; const p = new T.Mesh(new T.CircleGeometry(LR, 72), m.clone()); paintLogo.push([k, p.material]); p.rotation.x = -Math.PI / 2; p.position.y = .004; p.receiveShadow = true; p.renderOrder = 1; g.add(p); room.add(g); } });
+  // Vệt đèn trên sàn và chùm sáng mờ từ trên xuống
+  const pool = new T.Mesh(new T.CircleGeometry(1.25, 48), new T.MeshBasicMaterial({ map: paint(256, 256, (x, w) => { const g = x.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); g.addColorStop(0, 'rgba(255,236,190,.34)'); g.addColorStop(.6, 'rgba(255,226,160,.15)'); g.addColorStop(1, 'rgba(255,220,150,0)'); x.fillStyle = g; x.fillRect(0, 0, w, w); }), transparent: true, depthWrite: false, blending: T.AdditiveBlending })); pool.rotation.x = -Math.PI / 2; pool.position.y = .002; sc.add(pool);
+  const fade = paint(4, 256, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,240,205,.16)'); g.addColorStop(1, 'rgba(255,240,205,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); });
+  const beam = new T.Mesh(new T.CylinderGeometry(.16, .95, 3.4, 48, 1, true), new T.MeshBasicMaterial({ map: fade, transparent: true, depthWrite: false, side: T.BackSide, blending: T.AdditiveBlending })); beam.position.y = 1.7; sc.add(beam);
   // Bục
   const bench = new T.Group(); sc.add(bench);
   const rr = (w, d, r) => { const s = new T.Shape(), x = w / 2, y = d / 2; s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.quadraticCurveTo(x, -y, x, -y + r); s.lineTo(x, y - r); s.quadraticCurveTo(x, y, x - r, y); s.lineTo(-x + r, y); s.quadraticCurveTo(-x, y, -x, y - r); s.lineTo(-x, -y + r); s.quadraticCurveTo(-x, -y, -x + r, -y); return s; };
@@ -307,6 +348,7 @@ function makeStage() {
       if (api.turn) azT += api.turn; az += (azT - az) * .12;
       const need = Math.max(2.02, 1.5 / cam.aspect), D = need / 2 / Math.tan(cam.fov * Math.PI / 360) + .3, el = .3;
       cam.position.set(-Math.sin(az) * Math.cos(el) * D, .8 + Math.sin(el) * D, Math.cos(az) * Math.cos(el) * D + .1); cam.lookAt(0, .8, .1); if (api.cam) { cam.position.fromArray(api.cam); cam.lookAt(...api.cam.slice(3)); } fill.position.copy(cam.position); fill.target.position.set(0, .8, 0);
+      for (const [k, lm] of paintLogo) lm.opacity = Math.max(0, Math.min(1, k * Math.cos(az) * 2.5 + .5));
       // Ô cận mặt: vẽ trước vào góc khung, chép sang khung tròn, rồi vẽ cảnh chính đè lên
       const fc = api.faceTo;
       if (fc && man && man.hp) { const n = Math.min(cw, ch, 160), px = Math.round(n * R.getPixelRatio()); if (fc.width !== px) fc.width = fc.height = px;

@@ -5,6 +5,24 @@ function makeCoach(T, parent, D, onReady) {
   const TY = { i2: Int16Array, u2: Uint16Array, i1: Int8Array, u1: Uint8Array }, ID = {}; D.bones.forEach((n, i) => ID[n] = i);
   const N = D.N.map(p => new V3(...p)), n = D.bones.length, bones = D.bones.map(() => { const b = new T.Bone(); b.matrixAutoUpdate = false; return b; });
   const tl = new T.TextureLoader(new T.LoadingManager(onReady)), tx = {}, tex = (k, srgb = true) => tx[k] ||= (() => { const t = tl.load('nhan-vat/' + k + '.webp'); if (srgb) t.encoding = T.sRGBEncoding; t.anisotropy = 4; return t; })();
+  const HANDS = [];
+  // xòe và chỉ ngón: dời đỉnh bàn tay rồi tính lại pháp tuyến (để viền nét và bóng đúng)
+  function banTay(g, xoe, chi, side) {
+    const P = g.attributes.position, N = g.attributes.normal, ix = g.index.array, p0 = P.array.slice(), n0 = N.array.slice(), k = .2 / 32767, ids = [], on = new Uint8Array(P.count);
+    for (let i = 0; i < P.count; i++) if (xoe[i * 3] || xoe[i * 3 + 1] || xoe[i * 3 + 2] || chi[i * 3] || chi[i * 3 + 1] || chi[i * 3 + 2]) { ids.push(i); on[i] = 1; }
+    const key = i => Math.round(p0[i * 3] * 4000) + ',' + Math.round(p0[i * 3 + 1] * 4000) + ',' + Math.round(p0[i * 3 + 2] * 4000), W = new Map(), w = new Int32Array(P.count).fill(-1), tris = [];
+    for (let t = 0; t < ix.length; t += 3) if (on[ix[t]] || on[ix[t + 1]] || on[ix[t + 2]]) tris.push(ix[t], ix[t + 1], ix[t + 2]);
+    for (const i of tris.concat(ids)) if (w[i] < 0) { const q = key(i); if (!W.has(q)) W.set(q, W.size); w[i] = W.get(q); }
+    const normals = () => { const s = new Float32Array(W.size * 3), a = P.array; for (let t = 0; t < tris.length; t += 3) { const A = tris[t] * 3, B = tris[t + 1] * 3, C = tris[t + 2] * 3, ux = a[B] - a[A], uy = a[B + 1] - a[A + 1], uz = a[B + 2] - a[A + 2], vx = a[C] - a[A], vy = a[C + 1] - a[A + 1], vz = a[C + 2] - a[A + 2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; for (let e = 0; e < 3; e++) { const j = w[tris[t + e]] * 3; s[j] += nx; s[j + 1] += ny; s[j + 2] += nz; } }
+      for (let j = 0; j < s.length; j += 3) { const l = Math.hypot(s[j], s[j + 1], s[j + 2]) || 1; s[j] /= l; s[j + 1] /= l; s[j + 2] /= l; } return s; };
+    const base = normals(); let last = '0,0,0,0';
+    return tay => {
+      const R = tay && tay.R, L = tay && tay.L, v = [R ? R.xoe : 0, R ? R.chi : 0, L ? L.xoe : 0, L ? L.chi : 0], now = v.map(x => x.toFixed(3) * 1).join(); if (now === last) return; last = now;
+      for (const i of ids) { const o = side[i * 2 + 1] > 127 ? 0 : 2; for (let c = 0; c < 3; c++) { const j = i * 3 + c; P.array[j] = p0[j] + k * (xoe[j] * v[o] + chi[j] * v[o + 1]); } }
+      const s = normals(); for (const i of ids) { const j = i * 3, q = w[i] * 3; let x = n0[j] + s[q] - base[q], y = n0[j + 1] + s[q + 1] - base[q + 1], z = n0[j + 2] + s[q + 2] - base[q + 2]; const l = Math.hypot(x, y, z) || 1; N.array[j] = x / l; N.array[j + 1] = y / l; N.array[j + 2] = z / l; }
+      P.needsUpdate = N.needsUpdate = true;
+    };
+  }
   const U = { lR3: { value: new T.Vector2() }, lL3: { value: new T.Vector2() }, lR1: { value: new T.Vector4() }, lL1: { value: new T.Vector4() }, lR2: { value: new T.Vector4() }, lL2: { value: new T.Vector4() }, core: { value: 0 }, blink: { value: 0 }, smile: { value: 0 }, talk: { value: 0 }, gripR: { value: 0 }, gripL: { value: 0 }, hot: { value: new T.Color(0xd4231c).convertSRGBToLinear() } };
   const ramp = new T.DataTexture(new Uint8Array([88,88,88,255, 125,125,125,255, 178,178,178,255, 222,222,222,255]), 4, 1); ramp.minFilter = ramp.magFilter = T.NearestFilter; ramp.needsUpdate = true;
   const group = new T.Group(); group.visible = false; parent.add(group); // hiện khi ảnh đã tải đủ
@@ -15,6 +33,7 @@ function makeCoach(T, parent, D, onReady) {
     g.setAttribute('position', f('p', 1.3 / 32767)); g.setAttribute('normal', f('n', 1 / 127)); g.setAttribute('uv', new T.BufferAttribute(a('u'), 2, true)); g.setAttribute('skinIndex', new T.BufferAttribute(a('j'), 4)); g.setAttribute('skinWeight', new T.BufferAttribute(a('w'), 4, true));
     if (p.mus) { g.setAttribute('mA', new T.BufferAttribute(a('a'), 4, true)); g.setAttribute('mB', new T.BufferAttribute(a('b'), 4, true)); g.setAttribute('mC', new T.BufferAttribute(a('c'), 2, true)); g.setAttribute('mD', new T.BufferAttribute(a('bp'), 2, true)); }
     if (p.at.d) { g.setAttribute('shut', f('d', .05 / 32767)); if (p.at.e) { g.setAttribute('cuoi', f('e', .05 / 32767)); g.setAttribute('noi', f('f', .05 / 32767)); g.setAttribute('nam', f('g', .05 / 32767)); } } g.setIndex(new T.BufferAttribute(a('i'), 1));
+    if (p.at.h) HANDS.push(banTay(g, a('h'), a('k'), a('c')));
     const m = new T.MeshStandardMaterial({ map: tex(p.t), roughness: p.r, side: p.ds ? T.DoubleSide : T.FrontSide }); if (p.b) m.normalMap = tex(p.b, false);
     const skin = p.n === 'da'; if (skin) { m.color.setRGB(.86, .77, .73); m.roughness = .5; }
     if (p.al === 1) { m.alphaTest = .42; m.alphaToCoverage = true; } if (p.al === 2) { m.transparent = true; m.depthWrite = false; }
@@ -34,7 +53,7 @@ function makeCoach(T, parent, D, onReady) {
     let line = null;
     if (['da', 'ao', 'quan', 'toc', 'giayP', 'giayT'].includes(p.n)) {
       const lm = new T.MeshBasicMaterial({ color: 0x14110d, side: T.BackSide }), day = p.n === 'da' || p.n === 'toc' ? '.0028' : '.004';
-      lm.onBeforeCompile = s => { if (p.at.e) Object.assign(s.uniforms, U); s.vertexShader = (p.at.e ? 'attribute vec3 cuoi,noi,nam;attribute vec2 mC;uniform float smile,talk,gripR,gripL;\n' : '') + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (p.at.e ? 'transformed+=cuoi*smile+noi*talk+nam*mix(gripL,gripR,mC.y);' : '') + 'transformed+=normalize(normal)*' + day + ';'); };
+      lm.onBeforeCompile = s => { if (p.at.e) Object.assign(s.uniforms, U); s.vertexShader = (p.at.e ? 'attribute vec3 cuoi,noi,nam;attribute vec2 mC;uniform float smile,talk,gripR,gripL;' + '\n' : '') + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (p.at.e ? 'transformed+=cuoi*smile+noi*talk+nam*mix(gripL,gripR,mC.y);' : '') + 'transformed+=normalize(normal)*' + day + ';'); };
       lm.customProgramCacheKey = () => 'vien' + p.n;
       line = new T.SkinnedMesh(g, lm); line.bind(sk, new T.Matrix4()); line.frustumCulled = false; line.visible = false; group.add(line);
     }
@@ -83,6 +102,11 @@ function makeCoach(T, parent, D, onReady) {
           if (sp > 1e-3) Qh2 = new T.Quaternion().setFromAxisAngle(axis.divideScalar(sp), Math.min(.32, sp * .28)).multiply(Qf);
           fist = Math.max(0, Math.min(.22, m.v.dot(v(q.cf)) * .25));
         }
+        const ct = q.tay && q.tay[s];
+        if (ct) { const fn = f.clone().normalize(), sg = s === 'R' ? 1 : -1, ng = new V3().crossVectors(fn, h).normalize(), quay = (ax, g) => new T.Quaternion().setFromAxisAngle(ax, g);
+          put('fa' + s, el, quay(fn, sg * ct.sap * .45).multiply(Qf));
+          Qh2 = quay(fn, sg * ct.sap).multiply(quay(h, ct.gap)).multiply(quay(ng, sg * ct.lac)).multiply(Qf); }
+        if (ct && ct.dir) Qh2 = new T.Quaternion().setFromUnitVectors(f.clone().normalize(), new V3().fromArray(ct.dir).normalize()).multiply(Qh2);
         this['fist' + s] = fist; put('han' + s, ha, Qh2);
         const l = q.leg[s], hi = v(l.hip), kn = v(l.kn), an = v(l.an), d1 = sub(kn, hi), d2 = sub(an, kn), c = new V3().crossVectors(d2, d1), k = c.length() / (d1.length() * d2.length()), wk = Math.min(1, Math.max(0, (k - .12) / .4)); const lx = pr.clone().multiplyScalar(1 - wk).addScaledVector(c.normalize(), wk).normalize();
         const Qt = put('th' + s, hi, frame(d1.clone().negate(), lx).multiply(rest['th' + s])); put('ti' + s, hi.clone().add(rl(Qt, 'ti' + s, 'th' + s)), Qt);
@@ -91,7 +115,7 @@ function makeCoach(T, parent, D, onReady) {
       }
       if (tail) for (let i = 0; i < 5; i++) { const a = new V3().fromArray(tail, i * 3), b = new V3().fromArray(tail, i * 3 + 3); put('tl' + i, a, frame(a.clone().sub(b), new V3(1, 0, 0).applyQuaternion(Qh))); }
       else for (let i = 0; i < 5; i++) put('tl' + i, hp.clone().add(rl(Qh, 'tl' + i, 'hea')), Qh);
-      const g = k => lv[k] || 0; for (const [s, A, B] of [['R', U.lR1, U.lR2], ['L', U.lL1, U.lL2]]) { A.value.set(g('quad' + s), g('ham' + s), g('calf' + s), g('glute' + s)); B.value.set(g('abd' + s), g('hip' + s), g('sho' + s), g('chest')); } U.lR3.value.set(g('biR'), g('triR')); U.lL3.value.set(g('biL'), g('triL')); U.core.value = g('core'); U.gripR.value = q.grip?.R || this.fistR || 0; U.gripL.value = q.grip?.L || this.fistL || 0;
+      const g = k => lv[k] || 0; for (const [s, A, B] of [['R', U.lR1, U.lR2], ['L', U.lL1, U.lL2]]) { A.value.set(g('quad' + s), g('ham' + s), g('calf' + s), g('glute' + s)); B.value.set(g('abd' + s), g('hip' + s), g('sho' + s), g('chest')); } U.lR3.value.set(g('biR'), g('triR')); U.lL3.value.set(g('biL'), g('triL')); U.core.value = g('core'); for (const h of HANDS) h(q.tay); for (const s of ['R', 'L']) { const ct = q.tay && q.tay[s]; U['grip' + s].value = ct ? ct.nam : q.grip?.[s] || this['fist' + s] || 0; }
       if (now > bt) { const t = (now - bt) / .17; bl = t >= 1 ? 0 : Math.sin(Math.PI * t); if (t >= 1) bt = now + 2 + Math.random() * 3; } U.blink.value = bl;
     }
   };

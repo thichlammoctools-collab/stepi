@@ -5,7 +5,7 @@ const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; 
 let S = Object.assign({ log: [], level: 1, music: .7, voice: true, mul: 1, mus: true, hh: true, tay: null, coach: 'nu' }, load(KEY, {}));
 window.HOATHINH = S.hh !== false; Pose.tay(S.tay);
 if (!S.lvSet) S.level = 1; // bục hiện sẵn cho tới khi người tập tự chọn mức sàn
-Sound.set.music = S.music; Sound.set.voice = S.voice;
+Sound.set.music = S.music; Sound.set.voice = S.voice; Voice.who = () => S.coach;
 let cloud = null, tab = 'home', cur = 0;
 function save(up = true) { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} if (up && cloud) cloud(); }
 const ICON = { home: '<path d="M4 18h16M6 18v-5h12v5M12 9V4M9 6l3-3 3 3"/>', path: '<path d="M5 20h4v-5h5v-5h5V5"/>', lib: '<path d="M8 3c3 0 3 4 2 7s-4 3-4 0 0-7 2-7zM6 15h4v2a2 2 0 0 1-4 0zM16 7c-3 0-3 4-2 7s4 3 4 0 0-7-2-7zM14 19h4a2 2 0 0 1-4 0z"/>', care: '<path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-3 4.500 4.500 0 0 1 8 3c0 6-8 11-8 11z"/>',
@@ -199,7 +199,8 @@ function play(n, from = 0) {
     el.wt.hidden = !g.guide;
     // Huấn luyện viên nhìn mặt người tập khi hướng dẫn, khi đếm ngược và lúc nghỉ
     const talk = !!(window.speechSynthesis && speechSynthesis.speaking) || !!g.guide && f.p < Math.min(g.count - 2, 10), meet = !!(g.guide || g.ready || g.phase === 'Nghỉ'), praise = !hold && !g.guide && !g.ready && g.count - f.k <= 4;
-    el.fc.hidden = !(stage && stage.coachReady && meet && el.cd.hidden); if (stage) { stage.faceTo = el.fc.hidden ? null : el.fc; stage.talking = talk && !Engine.paused; stage.mood = praise ? 1 : meet ? .8 : .35; } mb.hidden = !!g.stretch; { const id = hold ? (g.pose || '').replace(/[RL]$/, '') : f.beat.id; musLive(el.mu, id, !!WORK[id] && !g.ready); } el.bp.style.visibility = hold || g.guide ? 'hidden' : '';
+    el.fc.hidden = true; // tắt hình gương mặt nói
+    if (stage) { stage.faceTo = el.fc.hidden ? null : el.fc; stage.talking = talk && !Engine.paused; stage.mood = praise ? 1 : meet ? .8 : .35; } mb.hidden = !!g.stretch; { const id = hold ? (g.pose || '').replace(/[RL]$/, '') : f.beat.id; musLive(el.mu, id, !!WORK[id] && !g.ready); } el.bp.style.visibility = hold || g.guide ? 'hidden' : '';
     let nn = '', c = 0; if (f.beat && f.beat.end < g.count) { c = f.beat.end - f.k; nn = MOVES[g.beats[f.beat.end].id].name; } else if (f.next) { c = hold ? Math.ceil(f.left) : g.count - f.k; const q = f.next; nn = q.kind === 'hold' ? q.title : q.guide ? 'Hướng dẫn: ' + lower(q.blocks ? q.title : MOVES[q.beats[0].id].name) : q.ready ? 'Vào vị trí' : MOVES[q.beats[0].id].name; }
     const sh = nn && c <= 4 && !g.guide && !g.ready; el.nx.hidden = !sh; if (sh) { txt($('em', el.nx), String(c)); txt($('b', el.nx), nn); }
     const bp = Math.round(g.bpm * (g.watch ? 1 : S.mul)); if (el.b0 !== bp) { el.b0 = bp; el.bpm.innerHTML = bp + '<small>nhịp/phút</small>'; }

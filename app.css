@@ -13,7 +13,7 @@ button,a.btn{font:inherit;color:inherit;background:none;border:0;cursor:pointer;
 svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;flex:none}
 #app{max-width:1080px;margin:auto;min-height:100%;padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
 header{position:absolute;z-index:3;left:max(18px,env(safe-area-inset-left,0px));right:12px;top:calc(8px + env(safe-area-inset-top,0px));display:flex;justify-content:space-between;align-items:center;font:800 24px 'Baloo 2',sans-serif;max-width:1044px;margin:auto;--claude-background:transparent}
-body[data-tab=home] header{color:var(--plum);--claude-color:#2a1238}
+body[data-tab=home] header{color:#fff;text-shadow:0 1px 6px #0009;--claude-color:#fff}
 nav{position:fixed;z-index:4;left:0;right:0;bottom:0;display:flex;justify-content:center;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
 nav button{flex:1;max-width:180px;display:grid;justify-items:center;gap:2px;padding:9px 0 8px;font-size:13px;font-weight:500;color:var(--soft)}
 nav button[aria-current]{color:var(--ok);font-weight:700}
