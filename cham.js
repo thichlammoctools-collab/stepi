@@ -33,7 +33,7 @@
     const add = (ten, list, limit, frac, good, bad, joints) => { // list: [{k, v}], v càng lớn càng xấu
       if (!list.length) return;
       const badOnes = list.filter(o => o.v > limit), ok = badOnes.length <= list.length * frac, worst = list.reduce((a, b) => b.v > a.v ? b : a);
-      items.push({ ten, ok, loiKhuyen: ok ? good : bad, k: worst.k, diem: joints });
+      items.push({ ten, ok, loiKhuyen: ok ? good : bad, k: worst.k, diem: joints, xau: new Set(badOnes.map(o => o.k)), xet: new Set(list.map(o => o.k)), frac });
     };
     // nhịp: mỗi lần một bàn chân di chuyển nhanh là một bước
     const speed = S.map((s, i) => { if (!i) return 0; const q = S[i - 1], dt = s.t - q.t || .1; return (len(sub(s.p[27], q.p[27])) + len(sub(s.p[28], q.p[28]))) / leg / dt; });
@@ -60,7 +60,76 @@
       if (c === 'nhip') { const gaps = peaks.slice(1).map((p, i) => p.t - peaks[i].t), m = med(gaps), dev = m ? med(gaps.map(g => Math.abs(g - m))) / m : 1, ok = gaps.length >= 6 && dev < .25;
         items.push({ ten: 'Nhịp bước', ok, loiKhuyen: gaps.length < 6 ? 'Chưa đếm được đủ bước. Tập liên tục trong suốt lúc quay.' : ok ? `Nhịp đều, khoảng ${Math.round(60 / m)} bước mỗi phút.` : `Nhịp chưa đều (khoảng ${Math.round(60 / m)} bước mỗi phút). Đếm to 1, 2, 3, 4 và mỗi số một bước.`, k: -1 }); }
     }
-    return { ok: true, items, steps: peaks.length };
+    return { ok: true, items, steps: peaks.length, reps: countReps(S, id, leg, torso, items) };
+  }
+
+  // Mỗi "lần": một lượt lên bục, một lần nâng gối, móc gót, chùng hoặc chạm ngang. Điểm 100, trừ theo mục sai trong lần đó.
+  function countReps(S, id, leg, torso, items) {
+    const knees = s => LEG.map(l => angle(s.p[l.hip], s.p[l.knee], s.p[l.ank]));
+    const floor = pct(S.map(s => Math.max(s.p[27].y, s.p[28].y)), .9);
+    const active = s => {
+      if (id === 'knee' || id === 'curl') return Math.abs(s.p[27].y - s.p[28].y) > .18 * leg;
+      if (id === 'lunge') return Math.min(...knees(s)) < 135;
+      if (id === 'touch') return Math.abs(s.p[27].x - s.p[28].x) > .75 * torso;
+      return Math.max(s.p[27].y, s.p[28].y) < floor - .09 * leg; // cả hai chân đã ở trên bục
+    };
+    const runs = [];
+    S.forEach((s, n) => { if (!active(s)) return; const r = runs[runs.length - 1]; if (r && s.t - S[r.b].t < .3) r.b = n; else runs.push({ a: n, b: n }); });
+    const good = runs.filter(r => r.b > r.a && (id !== 'knee' && id !== 'curl' || S.slice(r.a, r.b + 1).some(s => Math.abs(s.p[27].y - s.p[28].y) > .3 * leg))); // bỏ lúc chỉ đang bước lên bục
+    return good.map((r, j) => {
+      const from = j ? good[j - 1].b + 1 : 0, win = S.slice(from, r.b + 1), inside = S.slice(r.a, r.b + 1), loi = []; let diem = 100;
+      for (const it of items) if (it.xet) { const seen = win.filter(s => it.xet.has(s.k)).length, bad = win.filter(s => it.xau.has(s.k)).length; if (seen && bad / seen > it.frac) { diem -= Math.round(10 + 20 * Math.min(1, bad / seen)); loi.push(it.ten); } }
+      const peak = (ten, fail) => { if (fail) { diem -= 20; loi.push(ten); } };
+      if (id === 'knee') peak('Độ cao gối', Math.max(...inside.flatMap(s => LEG.map((l, i) => s.p[l.ank].y < s.p[LEG[1 - i].ank].y - .16 * leg ? (s.p[l.hip].y - s.p[l.knee].y) / leg : -1))) <= -.12);
+      if (id === 'curl') peak('Móc gót', Math.min(...inside.flatMap(knees)) >= 85);
+      if (id === 'basic') peak('Đứng thẳng khi lên bục', Math.max(...inside.map(s => Math.min(...knees(s)))) < 150);
+      if (id === 'lunge') { const m = Math.min(...inside.flatMap(knees)); peak('Độ chùng', m <= 75); }
+      return { t0: S[r.a].t, t1: S[r.b].t, k0: S[from].k, k1: S[r.b].k, diem: Math.max(0, diem), loi };
+    });
+  }
+  // Vẽ một khung phát lại: khung xương, khớp đang sai tô đỏ, góc gối, độ nghiêng thân, lần đang tập
+  function frame(x, shot, sample, r, k) {
+    x.canvas.width = shot.width; x.canvas.height = shot.height; x.drawImage(shot, 0, 0);
+    const p = sample.p, u = shot.width / 360, tag = (text, px, py, bg = '#2a1238') => { x.font = `700 ${14 * u}px sans-serif`; const w = x.measureText(text).width + 10 * u; px = Math.max(0, Math.min(shot.width - w, px)); x.fillStyle = bg; x.fillRect(px, py - 15 * u, w, 20 * u); x.fillStyle = '#fff'; x.fillText(text, px + 5 * u, py); };
+    if (p) {
+      const bad = r.items.filter(i => i.xau && i.xau.has(k)); skeleton(x, p, bad.flatMap(i => i.diem));
+      for (const l of LEG) if (p[l.knee].v > .5) tag(`${Math.round(angle(p[l.hip], p[l.knee], p[l.ank]))}°`, p[l.knee].x + 9 * u, p[l.knee].y + 5 * u);
+      const sh = mid(p[11], p[12]), h = mid(p[23], p[24]); tag(`Thân nghiêng ${Math.round(Math.abs(Math.atan2(sh.x - h.x, h.y - sh.y)) * 180 / Math.PI)}°`, h.x + 14 * u, h.y);
+      bad.forEach((i, n) => tag('! ' + i.ten, 8 * u, 52 * u + n * 24 * u, '#c8102e'));
+    }
+    const j = r.reps.findIndex(q => k <= q.k1); if (r.reps.length) tag(j < 0 ? `Xong ${r.reps.length} lần` : `Lần ${j + 1}/${r.reps.length}`, 8 * u, 24 * u);
+  }
+  // Phát lại có nút chạy/dừng, tua, chậm và lưu video
+  function player(r, samples, shots, title) {
+    const me = run, el = h('div', `<canvas style="width:100%;max-height:62vh;object-fit:contain;border-radius:14px;background:#000"></canvas>
+      <input type="range" min="0" max="${shots.length - 1}" value="0" aria-label="Tua video" style="width:100%">
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="pl" style="${BTN};flex:1">Dừng</button><button id="sl" style="${BTN};flex:1">Xem chậm</button><button id="sv" style="${BTN};flex:1">Lưu video</button></div>`, 'display:grid;gap:8px');
+    const cv = el.querySelector('canvas'), x = cv.getContext('2d'), bar = el.querySelector('input'), pl = el.querySelector('#pl'), sl = el.querySelector('#sl'), sv = el.querySelector('#sv');
+    let i = 0, on = true, slow = false, rec = null, last = performance.now(), t = samples[0].t;
+    const show = () => { frame(x, shots[i], samples[i], r, i); bar.value = i; };
+    const step = now => {
+      if (me !== run || !el.isConnected) return;
+      const dt = Math.min(.1, (now - last) / 1000); last = now;
+      if (on) {
+        t += dt * (slow && !rec ? .35 : 1);
+        if (t > samples[samples.length - 1].t) { if (rec) { rec.stop(); rec = null; } t = samples[0].t; i = 0; }
+        while (i < samples.length - 1 && samples[i + 1].t <= t) i++; show();
+      }
+      requestAnimationFrame(step);
+    };
+    pl.onclick = () => { on = !on; pl.textContent = on ? 'Dừng' : 'Chạy'; };
+    sl.onclick = () => { slow = !slow; sl.textContent = slow ? 'Tốc độ thường' : 'Xem chậm'; };
+    bar.oninput = () => { on = false; pl.textContent = 'Chạy'; i = +bar.value; t = samples[i].t; show(); };
+    if (!cv.captureStream || !window.MediaRecorder) sv.hidden = true;
+    sv.onclick = () => {
+      if (rec) return; const type = ['video/mp4', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m)) || '', parts = [];
+      i = 0; t = samples[0].t; on = true; pl.textContent = 'Dừng'; show();
+      const m = rec = new MediaRecorder(cv.captureStream(15), type ? { mimeType: type } : {}); sv.textContent = 'Đang lưu…';
+      m.ondataavailable = e => e.data.size && parts.push(e.data);
+      m.onstop = () => { sv.textContent = 'Lưu video'; if (!parts.length) return; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(parts, { type: m.mimeType })); a.download = `stepi-${title}.${m.mimeType.includes('mp4') ? 'mp4' : 'webm'}`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
+      m.start(500);
+    };
+    frame(x, shots[0], samples[0], r, 0); requestAnimationFrame(step); return el;
   }
 
   /* Màn hình */
@@ -158,6 +227,12 @@
     const good = r.items.filter(i => i.ok).length, order = [...r.items].sort((a, b) => a.ok - b.ok);
     const wrap = h('div', `<div style="display:flex;justify-content:space-between;align-items:center"><b style="font:800 22px 'Baloo 2',sans-serif">${TESTS[id].name}</b><button id="cx" style="${BTN};padding:8px 14px">Đóng</button></div>
       <p style="margin:0;font-size:18px"><b>Đạt ${good} trên ${r.items.length} mục.</b> ${good === r.items.length ? 'Làm tốt lắm.' : 'Sửa các mục màu vàng trước.'}</p>`, 'max-width:520px;margin:auto;padding:calc(14px + env(safe-area-inset-top,0px)) 16px 40px;display:grid;gap:12px');
+    if (r.reps.length) {
+      const avg = Math.round(r.reps.reduce((a, q) => a + q.diem, 0) / r.reps.length), dur = med(r.reps.slice(1).map((q, j) => q.t0 - r.reps[j].t0));
+      const box2 = h('div', `<div style="display:flex;align-items:baseline;gap:8px"><b style="font:800 40px 'Baloo 2',sans-serif">${avg}</b><span>điểm trung bình, ${r.reps.length} lần${dur ? `, mỗi lần khoảng ${dur.toFixed(1).replace('.', ',')} giây` : ''}</span></div><div style="display:flex;gap:6px;flex-wrap:wrap">${r.reps.map((q, j) => `<span title="${q.loi.join(', ')}" style="border-radius:10px;padding:4px 10px;font-weight:700;${q.diem >= 80 ? 'background:#d8fbe9;color:#0b3d28' : 'background:#ffe58a;color:#2a1238'}">${j + 1}: ${q.diem}</span>`).join('')}</div>`, 'display:grid;gap:8px');
+      wrap.append(box2);
+    }
+    wrap.append(player(r, samples, shots, id));
     for (const it of order) {
       const card = h('div', `<b>${it.ok ? '✓' : '!'} ${it.ten}</b><p style="margin:4px 0 0">${it.loiKhuyen}</p>`, `border-radius:14px;padding:12px;${it.ok ? 'background:#d8fbe9;color:#0b3d28' : 'background:#ffe58a;color:#2a1238'}`);
       if (!it.ok && it.k >= 0 && shots[it.k]) { const c = document.createElement('canvas'); c.width = shots[it.k].width; c.height = shots[it.k].height; const x = c.getContext('2d'); x.drawImage(shots[it.k], 0, 0); skeleton(x, samples[it.k].p, it.diem); c.style.cssText = 'width:100%;max-height:46vh;object-fit:contain;margin-top:8px;border-radius:10px;background:#000'; card.append(c); }
