@@ -25,6 +25,10 @@ function makeCoach(T, parent, D, onReady) {
   }
   const U = { lR3: { value: new T.Vector2() }, lL3: { value: new T.Vector2() }, lR1: { value: new T.Vector4() }, lL1: { value: new T.Vector4() }, lR2: { value: new T.Vector4() }, lL2: { value: new T.Vector4() }, core: { value: 0 }, blink: { value: 0 }, smile: { value: 0 }, talk: { value: 0 }, gripR: { value: 0 }, gripL: { value: 0 }, hot: { value: new T.Color(0xd4231c).convertSRGBToLinear() } };
   const ramp = new T.DataTexture(new Uint8Array([88,88,88,255, 125,125,125,255, 178,178,178,255, 222,222,222,255]), 4, 1); ramp.minFilter = ramp.magFilter = T.NearestFilter; ramp.needsUpdate = true;
+  // D.mem: chuyển sáng tối mượt thay cho mảng màu phẳng
+  const dem = new T.DataTexture(new Uint8Array(Array.from({ length: 256 }, (_, i) => { const x = Math.min(1, Math.max(0, (Math.floor(i / 4) / 63 - .36) / .56)), y = x * x * (3 - 2 * x); return i % 4 === 3 ? 255 : Math.round(34 + 214 * y); })), 64, 1); dem.minFilter = dem.magFilter = T.LinearFilter; dem.needsUpdate = true;
+  if (D.mem) U.lac = { value: new T.Vector3() };
+  const LAC = D.toc ? `#include <begin_vertex>\n{float w=1.-smoothstep(${D.toc[1].toFixed(4)},${D.toc[0].toFixed(4)},position.y);transformed+=lac*w*w;}` : '';
   const group = new T.Group(); group.visible = false; parent.add(group); // hiện khi ảnh đã tải đủ
   const sk = new T.Skeleton(bones, N.map(p => new T.Matrix4())); // ma trận xương đã gồm cả phép đưa về gốc
   for (const p of D.parts) {
@@ -47,14 +51,26 @@ function makeCoach(T, parent, D, onReady) {
     m.customProgramCacheKey = () => 'nv' + (skin ? 'd' : '') + (p.mus || 0) + (p.at.d ? 1 : 0) + (p.at.e ? 1 : 0);
     const o = new T.SkinnedMesh(g, m); o.bind(sk, new T.Matrix4()); o.frustumCulled = false; o.castShadow = p.al !== 2 && p.n !== 'mat'; o.receiveShadow = p.n !== 'mi' && p.n !== 'mat'; if (p.al === 2) o.renderOrder = 2; group.add(o);
     // kiểu hoạt hình: vật liệu màu phẳng và viền đen (mặt sau nở ra theo pháp tuyến), vẫn là 3D nên xoay được
-    const tm = new T.MeshToonMaterial({ map: m.map, gradientMap: ramp, side: m.side, alphaTest: m.alphaTest, alphaToCoverage: m.alphaToCoverage, transparent: m.transparent, depthWrite: m.depthWrite });
-    if (m.normalMap) { tm.normalMap = m.normalMap; tm.normalScale.set(1.8, 1.8); } if (skin) tm.color.setRGB(.84, .72, .65);
+    const tm = new T.MeshToonMaterial({ map: m.map, gradientMap: D.mem ? dem : ramp, side: m.side, alphaTest: m.alphaTest, alphaToCoverage: m.alphaToCoverage, transparent: m.transparent, depthWrite: m.depthWrite });
+    if (m.normalMap) { tm.normalMap = m.normalMap; tm.normalScale.set(1.8, 1.8); } if (skin) D.mem ? tm.color.setRGB(.74, .67, .645) : tm.color.setRGB(.84, .72, .65); if (D.mem && m.normalMap) tm.normalScale.set(1.5, 1.5);
     tm.onBeforeCompile = m.onBeforeCompile; tm.customProgramCacheKey = () => 'toon' + m.customProgramCacheKey();
+    if (D.mem && p.al !== 2) { // da bóng nhẹ, tóc có dải sáng dọc lọn, viền sáng tách khỏi phông đen
+      const loai = skin ? 'da' : p.n === 'toc' ? 'toc' : p.n === 'mat' ? 'mat' : 'vai', BONG = {
+        da: 'float g1=pow(nh,26.)*.085+pow(nh,110.)*.10;outgoingLight+=vec3(1.,.93,.86)*g1*(1.-mu*.6);outgoingLight+=diffuseColor.rgb*vec3(.42,.16,.10)*pow(1.-nv,2.2)*.55;outgoingLight+=vec3(.75,.85,1.)*pow(1.-nv,4.)*.16;',
+        vai: 'outgoingLight+=vec3(.8,.88,1.)*pow(1.-nv,3.)*.10;',
+        mat: 'outgoingLight+=vec3(1.)*pow(nh,220.)*.9;',
+        toc: 'vec3 tt=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);tt=normalize(tt-nn*dot(tt,nn));float th=dot(tt,hh);float s1=pow(max(0.,1.-pow(th+.10,2.)),70.),s2=pow(max(0.,1.-pow(th-.12,2.)),26.);outgoingLight+=(vec3(.95,.80,.70)*s1*.16+diffuseColor.rgb*s2*1.5)*smoothstep(-.1,.5,dot(nn,ld));outgoingLight+=vec3(.85,.8,.8)*pow(1.-nv,3.)*.10;' }[loai];
+      tm.onBeforeCompile = s => { if (p.mus || p.at.d) m.onBeforeCompile(s);
+        if (skin) s.fragmentShader = s.fragmentShader.replace(/float vien=pow[^\n]*\n/, '');
+        s.fragmentShader = s.fragmentShader.replace('#include <output_fragment>', '{vec3 nn=geometry.normal,ld=normalize(vec3(-.35,.75,.55)),hh=normalize(geometry.viewDir+ld);float nv=saturate(dot(nn,geometry.viewDir)),nh=saturate(dot(nn,hh));' + (p.mus ? '' : 'float mu=0.;') + BONG + '}\n#include <output_fragment>');
+        if (p.n === 'toc') { s.uniforms.lac = U.lac; s.vertexShader = 'uniform vec3 lac;\n' + s.vertexShader.replace('#include <begin_vertex>', LAC); } };
+      tm.customProgramCacheKey = () => 'mem' + loai + m.customProgramCacheKey();
+    }
     let line = null;
-    if (['da', 'ao', 'quan', 'toc', 'giayP', 'giayT'].includes(p.n)) {
-      const lm = new T.MeshBasicMaterial({ color: p.n === 'toc' && D.ten === 'nam' ? 0x040405 : 0x14110d, side: T.BackSide }), day = p.n === 'toc' && D.ten === 'nam' ? '.0007' : p.n === 'da' || p.n === 'toc' ? '.0028' : '.004';
-      lm.onBeforeCompile = s => { if (p.at.e) Object.assign(s.uniforms, U); s.vertexShader = (p.at.e ? 'attribute vec3 cuoi,noi,nam;attribute vec2 mC;uniform float smile,talk,gripR,gripL;' + '\n' : '') + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (p.at.e ? 'transformed+=cuoi*smile+noi*talk+nam*mix(gripL,gripR,mC.y);' : '') + 'transformed+=normalize(normal)*' + day + (p.n === 'da' ? '*(1.-step(' + (D.N[D.bones.indexOf('hea')][1] - .115).toFixed(3) + ',position.y))' : '') + ';'); };
-      lm.customProgramCacheKey = () => 'vien' + p.n;
+    if (['da', 'ao', 'quan', 'toc', 'giayP', 'giayT', 'bang'].includes(p.n)) {
+      const lm = new T.MeshBasicMaterial({ color: p.n === 'toc' && D.ten === 'nam' ? 0x040405 : 0x14110d, side: T.BackSide }), day = D.mem ? (p.n === 'toc' ? '.0006' : '.0012') : p.n === 'toc' && D.ten === 'nam' ? '.0007' : p.n === 'da' || p.n === 'toc' ? '.0028' : '.004';
+      lm.onBeforeCompile = s => { if (p.at.e) Object.assign(s.uniforms, U); if (D.mem && p.n === 'toc') { s.uniforms.lac = U.lac; s.vertexShader = 'uniform vec3 lac;\n' + s.vertexShader.replace('#include <begin_vertex>', LAC); } s.vertexShader = (p.at.e ? 'attribute vec3 cuoi,noi,nam;attribute vec2 mC;uniform float smile,talk,gripR,gripL;' + '\n' : '') + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (p.at.e ? 'transformed+=cuoi*smile+noi*talk+nam*mix(gripL,gripR,mC.y);' : '') + 'transformed+=normalize(normal)*' + day + (p.n === 'da' ? '*(1.-step(' + (D.N[D.bones.indexOf('hea')][1] - .115).toFixed(3) + ',position.y))' + (D.mem ? '*(1.-step(.27,position.y)*(1.-step(.60,position.y))*(1.-smoothstep(.13,.15,abs(position.x))))' : '') : '') + ';'); };
+      lm.customProgramCacheKey = () => 'vien' + (D.mem ? 'm' : '') + p.n;
       line = new T.SkinnedMesh(g, lm); line.bind(sk, new T.Matrix4()); line.frustumCulled = false; line.visible = false; group.add(line);
     }
     const mac = () => !p.opt || !!window.AOBALO; // ao tuy chon: chi hien khi nguoi dung bat
@@ -80,8 +96,8 @@ function makeCoach(T, parent, D, onReady) {
     // q: khớp từ Pose.solve; tail: các điểm đuôi tóc; now: giây
     // mood: nụ cười 0..1; talking: đang đọc hướng dẫn
     face(mood, talking, now) {
-      const k = .12, e = Math.min(1, Math.max(0, (mood - .35) / .65)), base = .07 + .13 * e;
-      U.smile.value += (.72 + .3 * e - U.smile.value) * k;
+      const k = .12, e = Math.min(1, Math.max(0, (mood - .35) / .65)), base = D.mem ? .10 * e : .07 + .13 * e;
+      U.smile.value += ((D.mem ? .38 + .5 * e : .72 + .3 * e) - U.smile.value) * k;
       const t = talking ? Math.max(0, .5 * Math.sin(now * 11) + .35 * Math.sin(now * 17.3 + 1) + .25) : 0;
       U.talk.value += (base + t * (1 - base) - U.talk.value) * .45;
     },
@@ -91,6 +107,9 @@ function makeCoach(T, parent, D, onReady) {
       const Qs = Qp.clone().slerp(Qc, .5); put('spi', pel.clone().add(rl(Qp, 'spi', 'pel')).lerp(ch.clone().add(rl(Qc, 'spi', chest0)), .4), Qs);
       const hu = v(q.hu), Qh = frame(hu, new V3().crossVectors(v(q.hf), hu)), Qn = Qc.clone().slerp(Qh, .5), np = ch.clone().add(rl(Qc, 'nec', chest0)); put('nec', np, Qn);
       const hp = np.clone().add(rl(Qn, 'hea', 'nec')); put('hea', hp, Qh); this.hp = hp; this.hq = Qh;
+      if (D.mem) { // đuôi tóc trễ theo chuyển động của đầu (lò xo tắt dần)
+        const L = this.lac ||= { p: hp.clone(), x: new V3(), v: new V3(), t: now }, dt = Math.min(.05, now - L.t); if (dt > 0) { L.x.add(L.p).sub(hp).clampLength(0, .032); L.v.addScaledVector(L.x, -190 * dt).multiplyScalar(Math.exp(-11 * dt)); L.x.addScaledVector(L.v, dt).clampLength(0, .032); }
+        L.p.copy(hp); L.t = now; U.lac.value.copy(L.x).applyQuaternion(Qh.clone().invert()); U.lac.value.y *= .4; }
       if (tie) { tie.position.fromArray(D.tail.root).applyQuaternion(Qh).add(hp); tie.quaternion.copy(Qh).multiply(new T.Quaternion().setFromAxisAngle(XR, .7)); }
       for (const s of ['R', 'L']) {
         const a = q.arm[s], sh = v(a.sh), el = v(a.el), ha = v(a.ha), u = sub(el, sh), f = sub(ha, el), h = new V3().crossVectors(u, f), hl = h.length() / (u.length() * f.length()); h.normalize();

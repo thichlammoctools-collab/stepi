@@ -1,6 +1,6 @@
 // Người mẫu 3D: từ trạng thái từng nhịp suy ra tư thế, giải khớp hai đoạn rồi vẽ bằng three.js.
 const Pose = (() => {
-  const TH = .44, SH = .43, UA = .27, FA = .25, HIPW = .092; let SHW = .158, TAY = null; // TAY: null theo buổi tập, true/false do người tập chọn // nửa bề rộng vai, đổi theo người mẫu
+  const TH = .44, SH = .43, HIPW = .092; let UA = .27, FA = .25, DAITAY = 1, SHW = .158, TAY = null; // TAY: null theo buổi tập, true/false do người tập chọn // nửa bề rộng vai, đổi theo người mẫu
   const onBench = (x, z) => Math.abs(z) < .2 && Math.abs(x) < .55;
   const base = h => ({ R: { x: .11, y: 0, z: HOME_Z, p: 0, yaw: 0 }, L: { x: -.11, y: 0, z: HOME_Z, p: 0, yaw: 0 }, px: 0, py: .938, pz: HOME_Z + .01, lean: .04, yaw: 0, sw: 0, tw: 0,
     hR: [.27, -.36, .08], hL: [-.27, -.36, .08], k: { R: 'd', L: 'd' } });
@@ -142,7 +142,7 @@ const Pose = (() => {
     o.lean += w * (.03 + .1 * bump(nhip, -.1, 2.3)); o.hbob -= w * 1.6 * bump((t - .12 + 8) % 1, 0, .6);
     const vung = L(A.vung ? 1 : 0, B.vung ? 1 : 0, ez(u)); if (!vung) return o; // đang bật "Thêm tay" thì giữ bài tay
     let c = (cos(P * (t - .52)) + 1) / 2; c += (c * c * c * (c * (6 * c - 15) + 10) - c) * .4; if (g < 0) c = 1 - c;
-    const truoc = [.29, -.08, .34], giua = [.3, -.34, .05], sau = [.25, -.4, -.17], nay = .022 * bump((((t - .1) % 1) + 1) % 1, 0, .45);
+    const truoc = [.29, -.08, .34], giua = [.3, -.34, .05], sau = DAITAY > 1 ? [.235, -.35, -.07] : [.25, -.4, -.17], nay = .022 * bump((((t - .1) % 1) + 1) % 1, 0, .45);
     const tay = (k, sx) => sau.map((v, i) => { const q = 2 * giua[i] - (v + truoc[i]) / 2, x = (1 - k) * (1 - k) * v + 2 * k * (1 - k) * q + k * k * truoc[i]; return i === 0 ? sx * x : i === 1 ? x - nay : x; });
     const l = tay(c, -1), r = tay(1 - c, 1); o.hL = o.hL.map((v, i) => tron(v, l[i], vung)); o.hR = o.hR.map((v, i) => tron(v, r[i], vung));
     const ban = k => ({ sap: -.6 * k * vung, gap: 0, lac: 0, xoe: (.35 - .1 * k) * vung, chi: 0, nam: 0 }); o.tay = { R: ban(1 - c), L: ban(c) };
@@ -200,8 +200,8 @@ const Pose = (() => {
       out.leg[k] = { hip, kn, an, dir, fup, toe: bend, miss: len(sub(an, ank)) };
       const h = s['h' + k], mid = add(chest, up, .12); let hand = add(add(add(mid, vai, h[0] + sx * (SHW - .158)), V(0, 1, 0), h[1]), cfw, h[2]);
       // giơ tay thì cả bả vai xoay lên: khớp vai nâng và khép vào, để vai không gãy nếp
-      const v0 = add(mid, vai, sx * SHW), nang = ez((dot(nor(sub(hand, v0)), up) + .35) / 1.3), sh = add(add(v0, up, .042 * nang), vai, -sx * .02 * nang); hand = add(hand, up, .038 * nang);
-      const [el, ha] = ik(sh, hand, UA, FA, s['e' + k] ? V(...s['e' + k]) : add(add(V(0, -.7, 0), crt, sx * .28), cfw, -.8));
+      const v0 = add(mid, vai, sx * SHW), nang = ez((dot(nor(sub(hand, v0)), up) + .35) / 1.3), sh = add(add(v0, up, .042 * nang), vai, -sx * .02 * nang); hand = add(add(v0, sub(hand, v0), 1 + (DAITAY - 1) * lv), up, .038 * nang);
+      const [el, ha] = ik(sh, hand, UA, FA, s['e' + k] ? V(...s['e' + k]) : add(add(V(0, -.7, 0), crt, sx * (DAITAY > 1 ? .06 + .22 * nang : .28)), cfw, -.8));
       out.arm[k] = { sh, el, ha };
     }
     if (s.gap) { // gập sâu: hông ngả theo, đầu thả xuống
@@ -215,7 +215,7 @@ const Pose = (() => {
     out.tay = s.tay;
     return out;
   }
-  return { compile, sample, solve, stretch, base, shoulder(v) { SHW = v; }, tay(v) { TAY = v; }, armMus: id => [...new Set((ARM[ARMOF[id] || 'cuon'] || []).flatMap(a => Object.keys(a[1])))] };
+  return { compile, sample, solve, stretch, base, shoulder(v, ua = .27, fa = .25) { SHW = v; UA = ua; FA = fa; DAITAY = (ua + fa) / .52; }, tay(v) { TAY = v; }, armMus: id => [...new Set((ARM[ARMOF[id] || 'cuon'] || []).flatMap(a => Object.keys(a[1])))] };
 })();
 
 function makeStage() {
@@ -358,7 +358,7 @@ function makeStage() {
     el: cv, clock: () => performance.now(), get az() { return azT; }, view(a) { azT = a; }, muscles(v) { musOn = v; }, level_of: k => Math.max(lvl[k] || 0, lvl[k + 'R'] || 0, lvl[k + 'L'] || 0), turn: 0, slower() { if (q >= RES.length - 1) return; q++; R.setPixelRatio(Math.min(RES[q], DPR)); if (q === 1) { sun.shadow.mapSize.set(512, 512); sun.shadow.map && sun.shadow.map.dispose(); sun.shadow.map = null; } w = 0; }, get quality() { return q; }, info: () => R.info.render.calls, spin(d) { azT += d; az = azT; },
     // Đổi huấn luyện viên: 'nu' hoặc 'nam'. Tải lần đầu, giữ lại cho lần sau.
     coach(k) {
-      want = k; const show = () => { if (want !== k) return; for (const x in men) men[x].hide(x !== k); man = men[k]; root.visible = false; Pose.shoulder(man.D.shw); tt = -1e9; };
+      want = k; const show = () => { if (want !== k) return; for (const x in men) men[x].hide(x !== k); man = men[k]; root.visible = false; Pose.shoulder(man.D.shw, man.D.ua, man.D.fa); tt = -1e9; };
       const fail = () => { loading[k] = false; if (!man) root.visible = true; };
       if (loading[k] === 'xong') return show(); if (loading[k]) return; loading[k] = true; if (!man) root.visible = false;
       const s = document.createElement('script'); s.src = 'nhan-vat/' + k + '.js'; s.onerror = () => { s.remove(); fail(); };
