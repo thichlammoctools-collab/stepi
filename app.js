@@ -2,10 +2,10 @@
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const KEY = 'stepi.v1', RK = 'stepi.tiep', calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
-let S = Object.assign({ log: [], level: 1, music: .7, voice: true, mul: 1, mus: true, hh: true, tay: null, coach: 'nu', track: 'remix' }, load(KEY, {}));
+let S = Object.assign({ log: [], level: 1, music: .7, voice: true, mul: 1, mus: true, hh: true, tay: null, coach: 'nu', track: 'remix', ao: false }, load(KEY, {}));
 window.HOATHINH = S.hh !== false; Pose.tay(S.tay);
 if (!S.lvSet) S.level = 1; // bục hiện sẵn cho tới khi người tập tự chọn mức sàn
-Sound.set.track = S.track; Sound.set.music = S.music; Sound.set.voice = S.voice; Voice.who = () => S.coach;
+window.AOBALO = S.ao; Sound.set.track = S.track; Sound.set.music = S.music; Sound.set.voice = S.voice; Voice.who = () => S.coach;
 let cloud = null, tab = 'home', cur = 0;
 function save(up = true) { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} if (up && cloud) cloud(); }
 const ICON = { home: '<path d="M4 18h16M6 18v-5h12v5M12 9V4M9 6l3-3 3 3"/>', path: '<path d="M5 20h4v-5h5v-5h5V5"/>', lib: '<path d="M8 3c3 0 3 4 2 7s-4 3-4 0 0-7 2-7zM6 15h4v2a2 2 0 0 1-4 0zM16 7c-3 0-3 4-2 7s4 3 4 0 0-7-2-7zM14 19h4a2 2 0 0 1-4 0z"/>', care: '<path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-3 4.500 4.500 0 0 1 8 3c0 6-8 11-8 11z"/>',
@@ -49,8 +49,10 @@ function show(t, arg) {
   VIEWS[t](arg); scrollTo(0, 0);
 }
 const COACH = { nu: 'Cô hướng dẫn', nam: 'Thầy hướng dẫn' };
-function setCoach(k) { S.coach = k; save(); stage && stage.coach(k); $$('[data-c]').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === k)); $$('.cobtn').forEach(b => b.textContent = COACH[k].split(' ')[0]); }
-const coachPick = () => stage ? `<div class="cp" role="group" aria-label="Người hướng dẫn">${Object.keys(COACH).map(k => `<button data-c="${k}" aria-pressed="${S.coach === k}">${COACH[k]}</button>`).join('')}</div>` : '';
+function setCoach(k) { S.coach = k; save(); stage && stage.coach(k); $$('.aobl').forEach(e => e.hidden = k !== 'nam'); $$('[data-c]').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === k)); $$('.cobtn').forEach(b => b.textContent = COACH[k].split(' ')[0]); }
+const setAo = v => { S.ao = window.AOBALO = v; save(); (window.KIEU || []).forEach(f => f(S.hh !== false)); };
+window.setAo = setAo; // onchange trong HTML goi qua window
+const coachPick = () => stage ? `<label class="set aobl" for="ao"${S.coach === 'nam' ? '' : ' hidden'}><span>Áo ba lỗ</span><input type="checkbox" id="ao" onchange="setAo(this.checked)" ${S.ao ? 'checked' : ''}></label>` + `<div class="cp" role="group" aria-label="Người hướng dẫn">${Object.keys(COACH).map(k => `<button data-c="${k}" aria-pressed="${S.coach === k}">${COACH[k]}</button>`).join('')}</div>` : '';
 const levelPick = () => `<div class="lv"><button data-lv="0" aria-pressed="${!S.level}"><b>Mức sàn</b><span>Không cần bục, dán băng keo làm mốc</span></button><button data-lv="1" aria-pressed="${!!S.level}"><b>Bục thấp</b><span>Khoảng 10 cm, chắc và không trượt</span></button></div>`;
 const bindLevel = (r, cb) => $$('[data-lv]', r).forEach(b => b.onclick = () => { S.level = +b.dataset.lv; S.lvSet = true; save(); $$('[data-lv]', r).forEach(x => x.setAttribute('aria-pressed', x === b)); stage && stage.level(S.level); if (Engine.live) Engine.height(H()); cb && cb(); });
 function phases(p) { const m = new Map(); p.forEach(g => { if (g.phase === 'Chuẩn bị') return; const k = g.phase === 'Tập chuỗi' || g.phase === 'Ghép chuỗi' ? 'Tập chuỗi' : g.phase; m.set(k, (m.get(k) || 0) + segSecs(g)); }); return [...m]; }
@@ -113,7 +115,7 @@ const VIEWS = {
     <div class="stack"><h2>Tập tới mức nào là vừa?</h2><p>Bạn thở nhanh hơn nhưng vẫn nói được câu 5 đến 7 chữ. Chỉ nói được vài chữ thì giảm nhịp hoặc bỏ bục.</p><p>Đau cơ nhẹ hôm sau là bình thường. Đau khớp từ 4 trên 10, hoặc kéo dài sang hôm sau, nghĩa là buổi tới cần giảm một mức.</p></div>
     <div class="stack"><h2>Hỏi bác sĩ trước khi tập nếu</h2><p>Bạn đang mang thai, có bệnh tim mạch, huyết áp chưa kiểm soát, mới phẫu thuật, hoặc đau khớp kéo dài. Ứng dụng này không chẩn đoán và không thay thế điều trị.</p></div>
     <div class="stack"><h2>Âm thanh</h2><label class="set" for="voice"><span>Giọng nhắc động tác</span><input type="checkbox" id="voice" ${S.voice ? 'checked' : ''}></label><label for="vol">Nhạc</label><input type="range" id="vol" min="0" max="1" step="0.05" value="${S.music}">${trackPick()}<button class="btn alt" id="test">Nghe thử giọng nhắc</button><p class="soft sm" id="vmsg"></p></div>
-    <div class="stack"><h2>Hình ảnh</h2><label class="set" for="hh"><span>Nhân vật kiểu hoạt hình</span><input type="checkbox" id="hh" ${S.hh !== false ? 'checked' : ''}></label></div>
+    <div class="stack"><h2>Hình ảnh</h2><label class="set" for="ao2"><span>Thầy mặc áo ba lỗ</span><input type="checkbox" id="ao2" onchange="setAo(this.checked)" ${S.ao ? 'checked' : ''}></label><label class="set" for="hh"><span>Nhân vật kiểu hoạt hình</span><input type="checkbox" id="hh" ${S.hh !== false ? 'checked' : ''}></label></div>
     <div><h2>Xem thêm</h2>${[['TLUpDPrCAhc', '16 phút tập cơ bản tại nhà cho người mới', 'Hiếu Đình, tiếng Việt'], ['ZvL_axv8tjU', '20 phút step cho người mới', 'Mzi Mnyazi, tiếng Anh'], ['JBHaxyHtUS4', 'Lớp nhẹ 31 phút, nhịp 118', 'Paul Eugene, tiếng Anh'], ['SVxmBAUIQ_w', 'Vì sao đau mặt trước gối?', 'BS Nguyễn Trọng Thuỷ, tiếng Việt']].map(([v, n, c]) => `<a class="vid" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=${v}"><span class="grow"><b>${n}</b><span class="soft sm">${c}</span></span>${ic('out')}</a>`).join('')}<p class="soft sm" style="margin-top:12px">Video thuộc về kênh đăng, mở trên YouTube.</p></div>
     <p class="soft sm" style="grid-column:1/-1">Bài tập tổng hợp từ kỹ thuật step phổ thông. Đây không phải giáo trình StepHi và không cấp chứng nhận. Hai người hướng dẫn là nhân vật 3D hư cấu, dựng từ hình người mẫu MakeHuman (giấy phép CC0).</p></section>`;
     $('#voice').onchange = e => { S.voice = Sound.set.voice = e.target.checked; save(); }; $('#vol').oninput = e => { S.music = +e.target.value; Sound.vol(S.music); save(false); }; $('#vol').onchange = () => save();

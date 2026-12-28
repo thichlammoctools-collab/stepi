@@ -150,3 +150,4 @@ canvas.face,#player .stage canvas.face{position:absolute;inset:128px auto auto 1
 }
 @media(orientation:portrait) and (max-width:899px){.mv .stage .side button,.mv .stage .flip.bench-t{display:flex;align-items:center;justify-content:center;text-align:center}.mv .stage .flip.bench-t{padding:0 12px}}
 .trk{display:grid;gap:8px;margin-top:6px}.trk .seg button{font-size:14px;padding:8px 2px;min-height:44px}.trk p:empty{display:none}.trk .trkfile{display:flex;align-items:center;justify-content:center;cursor:pointer}.trk .trkfile[hidden]{display:none}
+.set.aobl{position:absolute;z-index:6;right:10px;bottom:64px;background:#fff;color:#2a1238;border-radius:12px;padding:0 12px;min-height:40px;gap:10px;font-weight:700;font-size:14px}.set.aobl[hidden]{display:none}

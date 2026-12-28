@@ -57,7 +57,8 @@ function makeCoach(T, parent, D, onReady) {
       lm.customProgramCacheKey = () => 'vien' + p.n;
       line = new T.SkinnedMesh(g, lm); line.bind(sk, new T.Matrix4()); line.frustumCulled = false; line.visible = false; group.add(line);
     }
-    (window.KIEU ||= []).push(h => { o.material = h ? tm : m; if (line) line.visible = h; }); KIEU[KIEU.length - 1](window.HOATHINH !== false);
+    const mac = () => !p.opt || !!window.AOBALO; // ao tuy chon: chi hien khi nguoi dung bat
+    (window.KIEU ||= []).push(h => { o.material = h ? tm : m; o.visible = mac(); if (line) line.visible = h && mac(); }); KIEU[KIEU.length - 1](window.HOATHINH !== false);
   }
   // Khung xoay: Y dọc xương về phía thân, X sang bên
   const m4 = new T.Matrix4(), v = p => new V3(p.x, p.y, -p.z), sub = (a, b) => new V3().subVectors(a, b), X_ = new V3(), Z_ = new V3(), S1 = new V3(1, 1, 1);
