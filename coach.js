@@ -53,7 +53,7 @@ function makeCoach(T, parent, D, onReady) {
     let line = null;
     if (['da', 'ao', 'quan', 'toc', 'giayP', 'giayT'].includes(p.n)) {
       const lm = new T.MeshBasicMaterial({ color: 0x14110d, side: T.BackSide }), day = p.n === 'da' || p.n === 'toc' ? '.0028' : '.004';
-      lm.onBeforeCompile = s => { if (p.at.e) Object.assign(s.uniforms, U); s.vertexShader = (p.at.e ? 'attribute vec3 cuoi,noi,nam;attribute vec2 mC;uniform float smile,talk,gripR,gripL;' + '\n' : '') + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (p.at.e ? 'transformed+=cuoi*smile+noi*talk+nam*mix(gripL,gripR,mC.y);' : '') + 'transformed+=normalize(normal)*' + day + ';'); };
+      lm.onBeforeCompile = s => { if (p.at.e) Object.assign(s.uniforms, U); s.vertexShader = (p.at.e ? 'attribute vec3 cuoi,noi,nam;attribute vec2 mC;uniform float smile,talk,gripR,gripL;' + '\n' : '') + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (p.at.e ? 'transformed+=cuoi*smile+noi*talk+nam*mix(gripL,gripR,mC.y);' : '') + 'transformed+=normalize(normal)*' + day + (p.n === 'da' ? '*(1.-step(' + (D.N[D.bones.indexOf('hea')][1] - .115).toFixed(3) + ',position.y))' : '') + ';'); };
       lm.customProgramCacheKey = () => 'vien' + p.n;
       line = new T.SkinnedMesh(g, lm); line.bind(sk, new T.Matrix4()); line.frustumCulled = false; line.visible = false; group.add(line);
     }
@@ -78,7 +78,12 @@ function makeCoach(T, parent, D, onReady) {
     D, group, hide: v => group.visible = !v,
     // q: khớp từ Pose.solve; tail: các điểm đuôi tóc; now: giây
     // mood: nụ cười 0..1; talking: đang đọc hướng dẫn
-    face(mood, talking, now) { const k = .12; U.smile.value += (mood - U.smile.value) * k; const t = talking ? Math.max(0, .5 * Math.sin(now * 11) + .35 * Math.sin(now * 17.3 + 1) + .25) : 0; U.talk.value += (t - U.talk.value) * .45; },
+    face(mood, talking, now) {
+      const k = .12, e = Math.min(1, Math.max(0, (mood - .35) / .65)), base = .07 + .13 * e;
+      U.smile.value += (.72 + .3 * e - U.smile.value) * k;
+      const t = talking ? Math.max(0, .5 * Math.sin(now * 11) + .35 * Math.sin(now * 17.3 + 1) + .25) : 0;
+      U.talk.value += (base + t * (1 - base) - U.talk.value) * .45;
+    },
     draw(q, tail, lv, now) {
       const pel = v(q.pel), ch = v(q.chest), up = v(q.up), cr = new V3().crossVectors(v(q.cf), up), pu = v(q.pu), pr = new V3().crossVectors(v(q.pf), pu).normalize();
       const Qp = put('pel', pel, frame(pu, pr)), Qc = frame(up, cr); put('che', ch.clone().add(rl(Qc, 'che', chest0)), Qc);

@@ -117,3 +117,36 @@ canvas.face,#player .stage canvas.face{position:absolute;inset:128px auto auto 1
 #player .stage canvas.face{inset:8px 68px auto auto;width:clamp(72px,22%,104px)}
 #player.guiding .tip:has(+.why:not([hidden])){display:none}
 #player.guiding .dock{gap:6px}#player.guiding .feet .mapbox{width:clamp(84px,24%,120px)}#player.guiding .feet .chips div{padding:3px;font-size:13px}#player.guiding .feet .chips b{font-size:14px}#player.guiding .dock .gb button{min-height:46px}#player.guiding .dock .big{font-size:28px}#player.guiding .why{font-size:13px;line-height:1.35}
+
+/* Màn hình dọc: hình rộng hết cỡ, thanh trên nổi trên hình, bảng dưới gọn */
+@media(orientation:portrait) and (max-width:899px){
+#player .stage{grid-area:1/1/3/2}
+#player .pt{grid-area:1/1;z-index:3;color:#fff;text-shadow:0 1px 4px #000c;background:linear-gradient(#000b,#0000);padding-top:calc(18px + env(safe-area-inset-top,0px));padding-bottom:4px}
+#player .pt .ib{height:40px;min-width:40px;background:#ffffff26;color:#fff}#player .pt #quit{width:40px}
+#player .bars i{background:#ffffff40}#player .bars u{background:#ffcf2e}
+#player .dock{grid-row:3;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));gap:5px;border-radius:18px 18px 0 0}
+#player .cue{min-height:0}#player .cue:not(:has(>:not([hidden]))){display:none}
+#player .dock .big{font-size:26px}#player .dock .tip{font-size:14px;min-height:0;line-height:1.35}
+#player .why{font-size:12.5px;line-height:1.35;padding:5px 8px}
+#player .feet .mapbox{width:clamp(72px,19%,92px);padding:3px}
+#player .feet .chips div{padding:3px;font-size:13px;line-height:1.15}#player .feet .chips b{font-size:14px}
+#player .dock .gb button{min-height:42px}#player .dock .clock{font-size:56px}
+#player .stage .mus{top:calc(var(--hd,0px) + 4px)}
+#player .stage .rail{top:var(--hd,0px)}
+#player .stage .side button{min-height:40px;font-size:13px}
+#player .cd{place-items:start;justify-content:start;padding:calc(var(--hd,0px) + 112px) 0 0 18px;font-size:104px;-webkit-text-stroke:8px #2a1238}
+}
+
+/* Trang Động tác trên điện thoại dọc: hình cao hơn, nút gọn */
+@media(orientation:portrait) and (max-width:899px){
+.mv .stage,.mv .stage.isreal{height:clamp(360px,calc(100dvh - 300px),760px)}
+.mv .pad{padding-top:10px;gap:8px}.mv h1{font-size:26px}
+.mv .pad>.chips div{padding:4px 2px;font-size:13px;line-height:1.15}.mv .pad>.chips b{font-size:14px}
+.spdrow{display:flex;gap:8px;align-items:stretch}.spdrow .seg{flex:1}.spdrow .seg button{font-size:14px;padding:0 2px}.spdrow .btn{width:auto;flex:none;padding:0 12px;min-height:0;font-size:14px;white-space:nowrap}
+.mv .stage .side{left:8px;right:8px;gap:6px}.mv .stage .side button{flex:1 1 0;min-width:0;min-height:40px;padding:0 4px;font-size:13px}
+.mv .stage .mapbox{width:80px;padding:3px;border-radius:12px;top:calc(56px + env(safe-area-inset-top,0px))}
+.mv .stage .back{width:40px;height:40px}.mv .stage .flip.bench-t{left:58px;min-height:40px;height:40px;font-size:13px}
+.mv .stage .mus span{font-size:12.5px;padding:3px 8px}
+}
+@media(orientation:portrait) and (max-width:899px){.mv .stage .side button,.mv .stage .flip.bench-t{display:flex;align-items:center;justify-content:center;text-align:center}.mv .stage .flip.bench-t{padding:0 12px}}
+.trk{display:grid;gap:8px;margin-top:6px}.trk .seg button{font-size:14px;padding:8px 2px;min-height:44px}.trk p:empty{display:none}.trk .trkfile{display:flex;align-items:center;justify-content:center;cursor:pointer}.trk .trkfile[hidden]{display:none}

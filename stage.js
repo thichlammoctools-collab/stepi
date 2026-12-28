@@ -223,8 +223,8 @@ function makeStage() {
         x.drawImage(c, 0, 0); } });
     tex.wrapS = tex.wrapT = T.ClampToEdgeWrapping; tex.anisotropy = 8;
     const m = new T.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: .95, color: lin(0xffffff) });
-    // hai hình ở hai phía người tập, mỗi hình xuôi chữ khi nhìn từ phía đối diện; chỉ hiện hình ở phía xa máy quay
-    for (const k of [1, -1]) { const g = new T.Group(); g.position.z = -k * LZ; g.rotation.y = k > 0 ? 0 : Math.PI; const p = new T.Mesh(new T.CircleGeometry(LR, 72), m.clone()); paintLogo.push([k, p.material]); p.rotation.x = -Math.PI / 2; p.position.y = .004; p.receiveShadow = true; p.renderOrder = 1; g.add(p); room.add(g); } });
+    // một hình sơn, luôn nằm sau lưng người tập theo góc nhìn và xuôi chữ với máy quay
+    { const g = new T.Group(); g.position.z = -LZ; const p = new T.Mesh(new T.CircleGeometry(LR, 72), m); paintLogo.push(g); p.rotation.x = -Math.PI / 2; p.position.y = .004; p.receiveShadow = true; p.renderOrder = 1; g.add(p); room.add(g); } });
   // Vệt đèn trên sàn và chùm sáng mờ từ trên xuống
   const pool = new T.Mesh(new T.CircleGeometry(1.25, 48), new T.MeshBasicMaterial({ map: paint(256, 256, (x, w) => { const g = x.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); g.addColorStop(0, 'rgba(255,236,190,.34)'); g.addColorStop(.6, 'rgba(255,226,160,.15)'); g.addColorStop(1, 'rgba(255,220,150,0)'); x.fillStyle = g; x.fillRect(0, 0, w, w); }), transparent: true, depthWrite: false, blending: T.AdditiveBlending })); pool.rotation.x = -Math.PI / 2; pool.position.y = .002; sc.add(pool);
   const fade = paint(4, 256, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,240,205,.16)'); g.addColorStop(1, 'rgba(255,240,205,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); });
@@ -317,7 +317,7 @@ function makeStage() {
   const P = (a, b, k) => ({ x: a.x + b.x * k, y: a.y + b.y * k, z: a.z + b.z * k });
   let seen = null; const size = { w: 0, h: 0 }, ro = new ResizeObserver(e => { const c = e[e.length - 1].contentRect; size.w = c.width; size.h = c.height; });
   const men = {}, loading = {};
-  let ft = 0, az = .5, azT = .5, w = 0, hgt = 0, level = 0;
+  let ft = 0, hd = 0, az = .5, azT = .5, w = 0, hgt = 0, level = 0;
   const api = {
     el: cv, clock: () => performance.now(), get az() { return azT; }, view(a) { azT = a; }, muscles(v) { musOn = v; }, level_of: k => Math.max(lvl[k] || 0, lvl[k + 'R'] || 0, lvl[k + 'L'] || 0), turn: 0, slower() { if (q >= RES.length - 1) return; q++; R.setPixelRatio(Math.min(RES[q], DPR)); if (q === 1) { sun.shadow.mapSize.set(512, 512); sun.shadow.map && sun.shadow.map.dispose(); sun.shadow.map = null; } w = 0; }, get quality() { return q; }, info: () => R.info.render.calls, spin(d) { azT += d; az = azT; },
     // Đổi huấn luyện viên: 'nu' hoặc 'nam'. Tải lần đầu, giữ lại cho lần sau.
@@ -328,7 +328,7 @@ function makeStage() {
       const s = document.createElement('script'); s.src = 'nhan-vat/' + k + '.js'; s.onerror = () => { s.remove(); fail(); };
       s.onload = () => { try { men[k] = makeCoach(T, sc, NHANVAT[k], () => { loading[k] = 'xong'; show(); }); } catch (e) { fail(); } }; document.head.append(s);
     },
-    foot: 0, mood: .35, talking: false, faceTo: null,
+    foot: 0, head: 0, mood: .35, talking: false, faceTo: null,
     get coachReady() { return !!man; }, get who() { return man ? man.D.ten : ''; }, cam: null,
     level(l) { level = l; bench.visible = l > 0; tape.visible = l === 0; },
     draw(pose, land) {
@@ -344,11 +344,11 @@ function makeStage() {
       for (const k of ['R', 'L']) { const u = land && land.k === k ? land.u / .55 : 2, o = ring[k]; o.visible = u < 1; if (o.visible) { o.position.set(land.x, land.y + (level && land.y > .01 ? .012 : .006), -land.z); o.scale.setScalar(.1 + .16 * u); o.material.opacity = .85 * (1 - u) ** 1.5; } }
       const par = cv.parentElement; if (!par) return;
       if (par !== seen) { seen = par; ro.disconnect(); ro.observe(par); size.w = par.clientWidth; size.h = par.clientHeight; } const cw = size.w, ch = size.h; if (!cw || !ch) return;
-      if (cw !== w || ch !== hgt || api.foot !== ft) { w = cw; hgt = ch; ft = api.foot; R.setSize(w, h2(), false); const fh = Math.max(80, h2() - ft); cam.aspect = w / fh; cam.setViewOffset(w, fh, 0, 0, w, h2()); } // chừa dải dưới cho nút, bục và chân luôn nằm trên dải đó
+      if (cw !== w || ch !== hgt || api.foot !== ft || api.head !== hd) { w = cw; hgt = ch; ft = api.foot; hd = api.head; R.setSize(w, h2(), false); const fh = Math.max(80, h2() - ft - hd); cam.aspect = w / fh; cam.setViewOffset(w, fh, 0, -hd, w, h2()); } // chừa dải dưới cho nút, bục và chân luôn nằm trên dải đó
       if (api.turn) azT += api.turn; az += (azT - az) * .12;
       const need = Math.max(2.02, 1.5 / cam.aspect), D = need / 2 / Math.tan(cam.fov * Math.PI / 360) + .3, el = .3;
       cam.position.set(-Math.sin(az) * Math.cos(el) * D, .8 + Math.sin(el) * D, Math.cos(az) * Math.cos(el) * D + .1); cam.lookAt(0, .8, .1); if (api.cam) { cam.position.fromArray(api.cam); cam.lookAt(...api.cam.slice(3)); } fill.position.copy(cam.position); fill.target.position.set(0, .8, 0);
-      for (const [k, lm] of paintLogo) lm.opacity = Math.max(0, Math.min(1, k * Math.cos(az) * 2.5 + .5));
+      for (const g of paintLogo) { g.position.set(Math.sin(az) * LZ, 0, .1 - Math.cos(az) * LZ); g.rotation.y = -az; }
       // Ô cận mặt: vẽ trước vào góc khung, chép sang khung tròn, rồi vẽ cảnh chính đè lên
       const fc = api.faceTo;
       if (fc && man && man.hp) { const n = Math.min(cw, ch, 160), px = Math.round(n * R.getPixelRatio()); if (fc.width !== px) fc.width = fc.height = px;
