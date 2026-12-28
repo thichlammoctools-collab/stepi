@@ -97,7 +97,7 @@ const SESSIONS = [
 ];
 
 // Nhóm cơ: tên, và cơ chính / cơ hỗ trợ của từng động tác.
-const MUS = { quad: 'Đùi trước', glute: 'Mông', ham: 'Đùi sau', calf: 'Bắp chân', hip: 'Gập hông', abd: 'Mông bên', core: 'Bụng và lưng', sho: 'Vai', chest: 'Ngực' };
+const MUS = { quad: 'Đùi trước', glute: 'Mông', ham: 'Đùi sau', calf: 'Bắp chân', hip: 'Gập hông', abd: 'Mông bên', core: 'Bụng và lưng', sho: 'Vai', chest: 'Ngực', bi: 'Tay trước', tri: 'Tay sau' };
 const WORK = {
   march: [['hip', 'calf'], ['core']], change: [['hip', 'calf'], ['core']], touch: [['abd'], ['quad', 'calf']], tap: [['hip'], ['quad', 'core']],
   basic: [['quad', 'glute'], ['calf', 'ham']], vstep: [['quad', 'glute', 'abd'], ['calf']], knee: [['quad', 'glute', 'hip'], ['core']],

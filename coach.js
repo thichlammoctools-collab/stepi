@@ -5,26 +5,40 @@ function makeCoach(T, parent, D, onReady) {
   const TY = { i2: Int16Array, u2: Uint16Array, i1: Int8Array, u1: Uint8Array }, ID = {}; D.bones.forEach((n, i) => ID[n] = i);
   const N = D.N.map(p => new V3(...p)), n = D.bones.length, bones = D.bones.map(() => { const b = new T.Bone(); b.matrixAutoUpdate = false; return b; });
   const tl = new T.TextureLoader(new T.LoadingManager(onReady)), tx = {}, tex = (k, srgb = true) => tx[k] ||= (() => { const t = tl.load('nhan-vat/' + k + '.webp'); if (srgb) t.encoding = T.sRGBEncoding; t.anisotropy = 4; return t; })();
-  const U = { lR1: { value: new T.Vector4() }, lL1: { value: new T.Vector4() }, lR2: { value: new T.Vector4() }, lL2: { value: new T.Vector4() }, core: { value: 0 }, blink: { value: 0 }, smile: { value: 0 }, talk: { value: 0 }, gripR: { value: 0 }, gripL: { value: 0 }, hot: { value: new T.Color(0x12e29a).convertSRGBToLinear() } };
+  const U = { lR3: { value: new T.Vector2() }, lL3: { value: new T.Vector2() }, lR1: { value: new T.Vector4() }, lL1: { value: new T.Vector4() }, lR2: { value: new T.Vector4() }, lL2: { value: new T.Vector4() }, core: { value: 0 }, blink: { value: 0 }, smile: { value: 0 }, talk: { value: 0 }, gripR: { value: 0 }, gripL: { value: 0 }, hot: { value: new T.Color(0xd4231c).convertSRGBToLinear() } };
+  const ramp = new T.DataTexture(new Uint8Array([88,88,88,255, 125,125,125,255, 178,178,178,255, 222,222,222,255]), 4, 1); ramp.minFilter = ramp.magFilter = T.NearestFilter; ramp.needsUpdate = true;
   const group = new T.Group(); group.visible = false; parent.add(group); // hiện khi ảnh đã tải đủ
   const sk = new T.Skeleton(bones, N.map(p => new T.Matrix4())); // ma trận xương đã gồm cả phép đưa về gốc
   for (const p of D.parts) {
     const g = new T.BufferGeometry(), a = k => { const [ty, w, o] = p.at[k]; return new TY[ty](raw, o, (k === 'i' ? p.nt : p.nv) * w); };
     const f = (k, s) => { const x = a(k), y = new Float32Array(x.length); for (let i = 0; i < x.length; i++) y[i] = x[i] * s; return new T.BufferAttribute(y, 3); };
     g.setAttribute('position', f('p', 1.3 / 32767)); g.setAttribute('normal', f('n', 1 / 127)); g.setAttribute('uv', new T.BufferAttribute(a('u'), 2, true)); g.setAttribute('skinIndex', new T.BufferAttribute(a('j'), 4)); g.setAttribute('skinWeight', new T.BufferAttribute(a('w'), 4, true));
-    if (p.mus) { g.setAttribute('mA', new T.BufferAttribute(a('a'), 4, true)); g.setAttribute('mB', new T.BufferAttribute(a('b'), 4, true)); g.setAttribute('mC', new T.BufferAttribute(a('c'), 2, true)); }
+    if (p.mus) { g.setAttribute('mA', new T.BufferAttribute(a('a'), 4, true)); g.setAttribute('mB', new T.BufferAttribute(a('b'), 4, true)); g.setAttribute('mC', new T.BufferAttribute(a('c'), 2, true)); g.setAttribute('mD', new T.BufferAttribute(a('bp'), 2, true)); }
     if (p.at.d) { g.setAttribute('shut', f('d', .05 / 32767)); if (p.at.e) { g.setAttribute('cuoi', f('e', .05 / 32767)); g.setAttribute('noi', f('f', .05 / 32767)); g.setAttribute('nam', f('g', .05 / 32767)); } } g.setIndex(new T.BufferAttribute(a('i'), 1));
     const m = new T.MeshStandardMaterial({ map: tex(p.t), roughness: p.r, side: p.ds ? T.DoubleSide : T.FrontSide }); if (p.b) m.normalMap = tex(p.b, false);
     const skin = p.n === 'da'; if (skin) { m.color.setRGB(.86, .77, .73); m.roughness = .5; }
     if (p.al === 1) { m.alphaTest = .42; m.alphaToCoverage = true; } if (p.al === 2) { m.transparent = true; m.depthWrite = false; }
+    const gp = p.mus ? { value: tex(D.ten + '-gp-' + p.n, false) } : null;
     if (p.mus || p.at.d) m.onBeforeCompile = s => {
-      Object.assign(s.uniforms, U);
+      Object.assign(s.uniforms, U); if (gp) s.uniforms.gp = gp;
       if (skin) s.fragmentShader = s.fragmentShader.replace('#include <output_fragment>', 'float vien=pow(1.-saturate(dot(geometry.normal,geometry.viewDir)),2.);outgoingLight+=diffuseColor.rgb*vec3(.11,.035,.022)*(.45+vien);\n#include <output_fragment>');
-      s.vertexShader = (p.mus ? 'attribute vec4 mA;attribute vec4 mB;attribute vec2 mC;uniform vec4 lR1,lL1,lR2,lL2;uniform float core;varying float vMus;' : '') + (p.at.d ? 'attribute vec3 shut;uniform float blink;' : '') + (p.at.e ? 'attribute vec3 cuoi,noi,nam;uniform float smile,talk,gripR,gripL;' : '') + '\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (p.at.d ? 'transformed+=shut*blink;' : '') + (p.at.e ? 'transformed+=cuoi*smile+noi*talk+nam*mix(gripL,gripR,mC.y);' : '') + (p.mus ? 'vMus=min(1.,mix(dot(mA,lL1)+dot(mB,lL2),dot(mA,lR1)+dot(mB,lR2),mC.y)+mC.x*core);' : ''));
-      if (p.mus) s.fragmentShader = 'varying float vMus;uniform vec3 hot;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nfloat mu=smoothstep(.04,.75,vMus);float lum=dot(diffuseColor.rgb,vec3(.3,.6,.1));diffuseColor.rgb=mix(diffuseColor.rgb,hot*(.55+.6*lum),mu*.86);').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=hot*mu*.16;');
+      s.vertexShader = (p.mus ? 'attribute vec4 mA;attribute vec4 mB;attribute vec2 mC;attribute vec2 mD;uniform vec4 lR1,lL1,lR2,lL2;uniform vec2 lR3,lL3;uniform float core;varying float vMus;' : '') + (p.at.d ? 'attribute vec3 shut;uniform float blink;' : '') + (p.at.e ? 'attribute vec3 cuoi,noi,nam;uniform float smile,talk,gripR,gripL;' : '') + '\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (p.at.d ? 'transformed+=shut*blink;' : '') + (p.at.e ? 'transformed+=cuoi*smile+noi*talk+nam*mix(gripL,gripR,mC.y);' : '') + (p.mus ? 'vMus=min(1.,mix(dot(mA,lL1)+dot(mB,lL2)+dot(mD,lL3),dot(mA,lR1)+dot(mB,lR2)+dot(mD,lR3),mC.y)+mC.x*core);' : ''));
+      if (p.mus) s.fragmentShader = 'varying float vMus;uniform vec3 hot;uniform sampler2D gp;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nfloat mu=smoothstep(.14,.56,vMus);vec4 gpt=texture2D(gp,vUv);vec3 gpc=pow(gpt.rgb,vec3(2.2));mu*=gpt.a;diffuseColor.rgb=mix(diffuseColor.rgb,gpc,mu*.97);').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=gpc*mu*.09;');
     };
     m.customProgramCacheKey = () => 'nv' + (skin ? 'd' : '') + (p.mus || 0) + (p.at.d ? 1 : 0) + (p.at.e ? 1 : 0);
     const o = new T.SkinnedMesh(g, m); o.bind(sk, new T.Matrix4()); o.frustumCulled = false; o.castShadow = p.al !== 2 && p.n !== 'mat'; o.receiveShadow = p.n !== 'mi' && p.n !== 'mat'; if (p.al === 2) o.renderOrder = 2; group.add(o);
+    // kiểu hoạt hình: vật liệu màu phẳng và viền đen (mặt sau nở ra theo pháp tuyến), vẫn là 3D nên xoay được
+    const tm = new T.MeshToonMaterial({ map: m.map, gradientMap: ramp, side: m.side, alphaTest: m.alphaTest, alphaToCoverage: m.alphaToCoverage, transparent: m.transparent, depthWrite: m.depthWrite });
+    if (m.normalMap) { tm.normalMap = m.normalMap; tm.normalScale.set(1.8, 1.8); } if (skin) tm.color.setRGB(.84, .72, .65);
+    tm.onBeforeCompile = m.onBeforeCompile; tm.customProgramCacheKey = () => 'toon' + m.customProgramCacheKey();
+    let line = null;
+    if (['da', 'ao', 'quan', 'toc', 'giayP', 'giayT'].includes(p.n)) {
+      const lm = new T.MeshBasicMaterial({ color: 0x14110d, side: T.BackSide }), day = p.n === 'da' || p.n === 'toc' ? '.0028' : '.004';
+      lm.onBeforeCompile = s => { if (p.at.e) Object.assign(s.uniforms, U); s.vertexShader = (p.at.e ? 'attribute vec3 cuoi,noi,nam;attribute vec2 mC;uniform float smile,talk,gripR,gripL;\n' : '') + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (p.at.e ? 'transformed+=cuoi*smile+noi*talk+nam*mix(gripL,gripR,mC.y);' : '') + 'transformed+=normalize(normal)*' + day + ';'); };
+      lm.customProgramCacheKey = () => 'vien' + p.n;
+      line = new T.SkinnedMesh(g, lm); line.bind(sk, new T.Matrix4()); line.frustumCulled = false; line.visible = false; group.add(line);
+    }
+    (window.KIEU ||= []).push(h => { o.material = h ? tm : m; if (line) line.visible = h; }); KIEU[KIEU.length - 1](window.HOATHINH !== false);
   }
   // Khung xoay: Y dọc xương về phía thân, X sang bên
   const m4 = new T.Matrix4(), v = p => new V3(p.x, p.y, -p.z), sub = (a, b) => new V3().subVectors(a, b), X_ = new V3(), Z_ = new V3(), S1 = new V3(1, 1, 1);
@@ -77,7 +91,7 @@ function makeCoach(T, parent, D, onReady) {
       }
       if (tail) for (let i = 0; i < 5; i++) { const a = new V3().fromArray(tail, i * 3), b = new V3().fromArray(tail, i * 3 + 3); put('tl' + i, a, frame(a.clone().sub(b), new V3(1, 0, 0).applyQuaternion(Qh))); }
       else for (let i = 0; i < 5; i++) put('tl' + i, hp.clone().add(rl(Qh, 'tl' + i, 'hea')), Qh);
-      const g = k => lv[k] || 0; for (const [s, A, B] of [['R', U.lR1, U.lR2], ['L', U.lL1, U.lL2]]) { A.value.set(g('quad' + s), g('ham' + s), g('calf' + s), g('glute' + s)); B.value.set(g('abd' + s), g('hip' + s), g('sho' + s), g('chest')); } U.core.value = g('core'); U.gripR.value = q.grip?.R || this.fistR || 0; U.gripL.value = q.grip?.L || this.fistL || 0;
+      const g = k => lv[k] || 0; for (const [s, A, B] of [['R', U.lR1, U.lR2], ['L', U.lL1, U.lL2]]) { A.value.set(g('quad' + s), g('ham' + s), g('calf' + s), g('glute' + s)); B.value.set(g('abd' + s), g('hip' + s), g('sho' + s), g('chest')); } U.lR3.value.set(g('biR'), g('triR')); U.lL3.value.set(g('biL'), g('triL')); U.core.value = g('core'); U.gripR.value = q.grip?.R || this.fistR || 0; U.gripL.value = q.grip?.L || this.fistL || 0;
       if (now > bt) { const t = (now - bt) / .17; bl = t >= 1 ? 0 : Math.sin(Math.PI * t); if (t >= 1) bt = now + 2 + Math.random() * 3; } U.blink.value = bl;
     }
   };

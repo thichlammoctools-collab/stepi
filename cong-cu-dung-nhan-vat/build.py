@@ -59,13 +59,24 @@ def make(cfg):
                     to=nz(Tl['finger3-1.'+s]-H['finger3-1.'+s]) if f>1 else nz(Tl['finger2-1.'+s]-H['finger2-1.'+s])
                     c_=np.cross(d,to); ang=np.arctan2(np.linalg.norm(c_),d@to)
                     if ang>1e-4: R=R@rot(c_,ang*((close*1.3 if f==5 else close) if f>1 else .5))
+                if f==1 and cfg.get('aim'): # ngón cái tựa lên đốt giữa ngón trỏ
+                    R=np.eye(3)
+                    R1=rot(ax,curl[0]*(.9+.05*2)*cfg.get('csg',1)*sg); p0=H['finger2-1.'+s]
+                    tgt=p0+R1@(H['finger2-2.'+s]-p0)
+                    kv=nz(H['finger2-1.'+s]-H['finger5-1.'+s]); tgt=tgt+kv*cfg.get('side',0.)
+                    d0=nz(Tl['finger1-3.'+s]-H['finger1-1.'+s]); d1=nz(tgt-H['finger1-1.'+s]); c_=np.cross(d0,d1); ang=np.arctan2(np.linalg.norm(c_),d0@d1)
+                    if k==1 and ang>1e-4: R=rot(c_,ang*cfg['aim'])
+                    elif k>1 and ang>1e-4: R=rot(c_,.14)
                 L[:3,:3]=R; L[:3,3]=H[n]-R@H[n]
             G[n]=P@L
+        poser.G=G
         GM=np.stack([G[n] for n in names])
         def pose(v):
             A=np.einsum('vb,bij->vij',W,GM); return np.einsum('vij,vj->vi',A[:,:3,:3],v)+A[:,:3,3]
         return pose
-    pose=poser(cfg.get('curl',[.5,.78,.5]),2.1)
+    pose=poser(cfg.get('curl',[.5,.78,.5]),2.1); G_=poser.G
+    pt=lambda n,p:(G_[n]@np.append(p,1))[:3]
+    fing={(s,f):[pt(f'finger{f}-{k}.{s}',H[f'finger{f}-{k}.{s}']) for k in (1,2,3)]+[pt(f'finger{f}-3.{s}',Tl[f'finger{f}-3.{s}'])] for s in 'LR' for f in range(1,6)}
     vg=poser([1.0,1.25,.85],.95)(v0)
     v0=pose(v0); vb=pose(vb); vs=pose(vs); vt=pose(vt)
     f=np.array([-1,1,-1.]); v0=v0*f; vb=vb*f; vs=vs*f; vt=vt*f; vg=vg*f; H={k:x*f for k,x in H.items()}; Tl={k:x*f for k,x in Tl.items()}
@@ -103,7 +114,7 @@ def make(cfg):
             m=RW[:,i]>0
             if m.any(): r[m]+=RW[m,i][:,None]*(N[n]+(v[m]-O[n])@A[n].T)
         return r
-    c=Char(); c.raw=raw; c.rawb=rawb; c.tf=lambda p:X(p*f); c.v=v0; c.vb=vb; c.vs=vs; c.vt=vt; c.vg=vg; c.RW=RW; c.warp=warp; c.N=N; c.O=O; c.g=g; c.S=S; c.vm=v0; return c
+    c=Char(); c.raw=raw; c.rawb=rawb; c.tf=lambda p:X(p*f); c.v=v0; c.vb=vb; c.vs=vs; c.vt=vt; c.vg=vg; c.RW=RW; c.warp=warp; c.N=N; c.O=O; c.g=g; c.fing={k:[X(p*f)+N['han'+k[0]]-O['han'+k[0]] for p in v] for k,v in fing.items()}; c.S=S; c.vm=v0; return c
 
 # ---------- lắp đồ ----------
 def comps(tv,n):
@@ -183,13 +194,13 @@ def muscle(c,P,W):
     m[:,8]=ss(.3,.62,g([0,.175,-.13],[.075,.12,.1]))*ss(0,.03,-P[:,2])+.8*ss(.3,.6,g([0,.12,.12],[.07,.10,.09]))*ss(0,.03,P[:,2]); arm=sum(W[:,IX[n+s]] for s in 'RL' for n in('fa','han')); return np.clip(m,0,1)*(1-ss(.3,.6,arm))[:,None]
 def out(c,p,meta,bl=None):
     nr=meta.pop('nr',None); n=vnorm(p.P,p.tv) if nr is None else nr
-    key=p.tv.ravel().astype(np.int64)*200000+p.tu.ravel(); u,ix=np.unique(key,return_inverse=True); a=(u//200000).astype(int); b=(u%200000).astype(int)
+    key=p.tv.ravel().astype(np.int64)*1000000+p.tu.ravel(); u,ix=np.unique(key,return_inverse=True); a=(u//1000000).astype(int); b=(u%1000000).astype(int)
     W=p.W[a]; o=np.argsort(-W,1)[:,:4]; w=np.take_along_axis(W,o,1); w/=w.sum(1,keepdims=True); wi=np.floor(w*255+.5).astype(int); wi[:,0]+=255-wi.sum(1)
     m=muscle(c,p.P,p.W)[a] if meta.get('mus') else None; A=[('p','i2',np.round(p.P[a]/1.3*32767)),('n','i1',np.round(n[a]*127)),('u','u2',np.round(np.clip(p.uv[b],0,1)*65535)),('j','u1',o),('w','u1',wi)]
     if m is not None: side=ss(-.012,.012,p.P[a][:,0]); A+=[('a','u1',np.round(m[:,:4]*255)),('b','u1',np.round(m[:,4:8]*255)),('c','u1',np.round(np.stack([m[:,8],side],1)*255))]
     if bl is not None:
         for nm_,x in zip('defg',bl if isinstance(bl,list) else [bl]): A.append((nm_,'i2',np.round(np.clip(x[a]/.05,-1,1)*32767)))
-    A.append(('i','u2',ix.reshape(-1,3))); assert len(a)<65536; return {**meta,'nv':len(a),'nt':len(p.tv)},A
+    A.append(('i','u2' if len(a)<65536 else 'u4',ix.reshape(-1,3))); return {**meta,'nv':len(a),'nt':len(p.tv)},A
 
 def hem(p,it):
     # làm trơn các đường mép hở

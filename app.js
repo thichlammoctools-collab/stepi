@@ -2,7 +2,8 @@
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const KEY = 'stepi.v1', RK = 'stepi.tiep', calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
-let S = Object.assign({ log: [], level: 1, music: .7, voice: true, mul: 1, mus: true, coach: 'nu' }, load(KEY, {}));
+let S = Object.assign({ log: [], level: 1, music: .7, voice: true, mul: 1, mus: true, hh: true, tay: null, coach: 'nu' }, load(KEY, {}));
+window.HOATHINH = S.hh !== false; Pose.tay(S.tay);
 if (!S.lvSet) S.level = 1; // bục hiện sẵn cho tới khi người tập tự chọn mức sàn
 Sound.set.music = S.music; Sound.set.voice = S.voice;
 let cloud = null, tab = 'home', cur = 0;
@@ -41,7 +42,7 @@ const demo = (ids, bpm, o = {}) => { Engine.load([{ kind: 'beat', phase: '', tit
 /* Các trang */
 const TABS = [['home', 'Hôm nay', 'home'], ['path', 'Lộ trình', 'path'], ['lib', 'Động tác', 'lib'], ['care', 'An toàn', 'care']];
 function show(t, arg) {
-  tab = t; document.body.dataset.tab = t === 'move' ? 'home' : t; host = null; onFrame = null; Engine.stop(); if (stage) { stage.turn = 0; stage.paused = false; stage.faceTo = null; stage.talking = false; stage.mood = .5; }
+  segArms = false; tab = t; document.body.dataset.tab = t === 'move' ? 'home' : t; host = null; onFrame = null; Engine.stop(); if (stage) { stage.turn = 0; stage.paused = false; stage.faceTo = null; stage.talking = false; stage.mood = .5; }
   $('header').hidden = t === 'move';
   $('#tabs').innerHTML = TABS.map(([id, n, i]) => `<button data-t="${id}" ${id === t || (id === 'lib' && t === 'move') ? 'aria-current="page"' : ''}>${ic(i)}${n}</button>`).join('');
   $$('#tabs button').forEach(b => b.onclick = () => show(b.dataset.t));
@@ -112,19 +113,24 @@ const VIEWS = {
     <div class="stack"><h2>Tập tới mức nào là vừa?</h2><p>Bạn thở nhanh hơn nhưng vẫn nói được câu 5 đến 7 chữ. Chỉ nói được vài chữ thì giảm nhịp hoặc bỏ bục.</p><p>Đau cơ nhẹ hôm sau là bình thường. Đau khớp từ 4 trên 10, hoặc kéo dài sang hôm sau, nghĩa là buổi tới cần giảm một mức.</p></div>
     <div class="stack"><h2>Hỏi bác sĩ trước khi tập nếu</h2><p>Bạn đang mang thai, có bệnh tim mạch, huyết áp chưa kiểm soát, mới phẫu thuật, hoặc đau khớp kéo dài. Ứng dụng này không chẩn đoán và không thay thế điều trị.</p></div>
     <div class="stack"><h2>Âm thanh</h2><label class="set" for="voice"><span>Giọng nhắc động tác</span><input type="checkbox" id="voice" ${S.voice ? 'checked' : ''}></label><label for="vol">Nhạc</label><input type="range" id="vol" min="0" max="1" step="0.05" value="${S.music}"><button class="btn alt" id="test">Nghe thử giọng nhắc</button><p class="soft sm" id="vmsg"></p></div>
+    <div class="stack"><h2>Hình ảnh</h2><label class="set" for="hh"><span>Nhân vật kiểu hoạt hình</span><input type="checkbox" id="hh" ${S.hh !== false ? 'checked' : ''}></label></div>
     <div><h2>Xem thêm</h2>${[['TLUpDPrCAhc', '16 phút tập cơ bản tại nhà cho người mới', 'Hiếu Đình, tiếng Việt'], ['ZvL_axv8tjU', '20 phút step cho người mới', 'Mzi Mnyazi, tiếng Anh'], ['JBHaxyHtUS4', 'Lớp nhẹ 31 phút, nhịp 118', 'Paul Eugene, tiếng Anh'], ['SVxmBAUIQ_w', 'Vì sao đau mặt trước gối?', 'BS Nguyễn Trọng Thuỷ, tiếng Việt']].map(([v, n, c]) => `<a class="vid" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=${v}"><span class="grow"><b>${n}</b><span class="soft sm">${c}</span></span>${ic('out')}</a>`).join('')}<p class="soft sm" style="margin-top:12px">Video thuộc về kênh đăng, mở trên YouTube.</p></div>
     <p class="soft sm" style="grid-column:1/-1">Bài tập tổng hợp từ kỹ thuật step phổ thông. Đây không phải giáo trình StepHi và không cấp chứng nhận. Hai người hướng dẫn là nhân vật 3D hư cấu, dựng từ hình người mẫu MakeHuman (giấy phép CC0).</p></section>`;
     $('#voice').onchange = e => { S.voice = Sound.set.voice = e.target.checked; save(); }; $('#vol').oninput = e => { S.music = +e.target.value; Sound.vol(S.music); save(false); }; $('#vol').onchange = () => save();
+    $('#hh').onchange = e => { S.hh = window.HOATHINH = e.target.checked; save(); (window.KIEU || []).forEach(f => f(S.hh)); };
     $('#test').onclick = () => { if (Voice.has) { const v = Sound.set.voice; Sound.set.voice = true; Voice.say('Bước cơ bản, chân phải dẫn. Đặt trọn bàn chân.'); Sound.set.voice = v; $('#vmsg').textContent = 'Không nghe thấy thì tăng âm lượng và tắt chế độ im lặng.'; } else $('#vmsg').textContent = 'Trình duyệt này chưa có giọng tiếng Việt. Hãy mở bằng Safari hoặc Chrome. Khi tập vẫn có tiếng bíp và chữ báo trước lúc đổi động tác.'; };
   }
 };
-const musList = id => { const w = WORK[id]; return w ? [...w[0], ...w[1]].slice(0, 4) : []; };
+let segArms = false; // buổi đang tập có sẵn phần tay hay không
+const coTay = () => S.tay ?? segArms;
+const musList = id => { const w = WORK[id]; if (!w) return []; const chan = [...w[0], ...w[1]]; if (!coTay() || id === 'march') return chan.slice(0, 4); const tay = Pose.armMus(id).slice(0, 2); return [...chan.filter(m => !tay.includes(m)).slice(0, 3), ...tay]; };
+function tayBtn() { const b = host && $('.taybtn', host); if (b && b.getAttribute('aria-pressed') !== String(coTay())) b.setAttribute('aria-pressed', coTay()); }
 function musLive(el, id, on) { // tên cơ sáng lên cùng lúc với cơ trên người mẫu
-  if (!el) return; if (el.dataset.k !== id) { el.dataset.k = id; el.innerHTML = musList(id).map(m => `<span data-u="${m}">${MUS[m]}</span>`).join(''); }
+  if (!el) return; tayBtn(); const k = id + coTay(); if (el.dataset.k !== k) { el.dataset.k = k; el.innerHTML = musList(id).map(m => `<span data-u="${m}">${MUS[m]}</span>`).join(''); }
   el.hidden = !S.mus || !on; if (stage) [...el.children].forEach(c => c.classList.toggle('on', stage.level_of(c.dataset.u) > .45));
 }
-function bindMus() { const b = $('.musbtn', host), r = () => { b.setAttribute('aria-pressed', S.mus); stage && stage.muscles(S.mus); }; const c = $('.cobtn', host); c.hidden = !stage || host.closest('#player'); c.textContent = COACH[S.coach]; c.onclick = () => setCoach(S.coach === 'nu' ? 'nam' : 'nu'); if (!stage) b.hidden = true; r(); b.onclick = () => { S.mus = !S.mus; save(); r(); }; }
-const musHTML = '<div class="mus"></div><div class="side"><button class="viewbtn"></button><button class="cobtn"></button><button class="musbtn">Nhóm cơ</button></div>';
+function bindMus() { const b = $('.musbtn', host), r = () => { b.setAttribute('aria-pressed', S.mus); stage && stage.muscles(S.mus); }; const c = $('.cobtn', host); c.hidden = !stage || host.closest('#player'); c.textContent = COACH[S.coach]; c.onclick = () => setCoach(S.coach === 'nu' ? 'nam' : 'nu'); if (!stage) b.hidden = true; r(); b.onclick = () => { S.mus = !S.mus; save(); r(); }; const t = $('.taybtn', host); if (!stage) t.hidden = true; t.setAttribute('aria-pressed', coTay()); t.onclick = () => { S.tay = !coTay(); save(); Pose.tay(S.tay); Engine.height(H()); tayBtn(); }; }
+const musHTML = '<div class="mus"></div><div class="side"><button class="viewbtn"></button><button class="cobtn"></button><button class="musbtn">Nhóm cơ</button><button class="taybtn">Thêm tay</button></div>';
 // Hình người thật: 104 khung hình cho trọn 4 nhịp, xếp trong 4 tấm ảnh, vẽ theo đồng hồ nhịp nên nhanh chậm đều khớp.
 const REAL = { basic: { src: n => `nguoi-that/buoc-co-ban-${n}.webp`, w: 304, h: 656, n: 104, beats: 4, lead: 8 / 12.857 } }, sheets = {};
 function realClip(id, cv, note) {
@@ -178,7 +184,7 @@ function play(n, from = 0) {
   const el = { bars: $$('.bars u', P), ph: $('#ph'), rm: $('#rm'), nm: $('#nm'), tp: $('#tp'), ch: $('.chips', P), ck: $('.clock', P), wt: $('.watch', P), nx: $('.nxt', P), fc: $('.face', P), cd: $('.cd', P), bk: $('.blocks', P), gb: $('.gb', P), bp: $('.bpm', P), mu: $('.mus', P), bpm: $('#bpm') }, txt = (e, t) => { if (e.textContent !== t) e.textContent = t; };
   const mb = $('.mapbox', P);
   onFrame = f => {
-    const { g } = f, hold = g.kind === 'hold';
+    const { g } = f, hold = g.kind === 'hold'; segArms = !!g.arms;
     // Giãn cơ thì tự nhìn ngang từ phía chân đang tập, cho tới khi người tập tự chọn góc
     const want = hold ? (g.pose.endsWith('R') ? -1.45 : 1.45) : null;
     if (stage && !picked && autoKey !== String(want)) { autoKey = String(want); stage.view(want ?? VW[vi][0]); txt($('.viewbtn', P), want == null ? VW[vi][1] : 'Nhìn ngang'); } const t = performance.now(); if (!Engine.paused && lastT && !hold && !g.watch && !g.ready) act += Math.min(.5, (t - lastT) / 1000); lastT = t;

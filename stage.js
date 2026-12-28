@@ -1,6 +1,6 @@
 // Người mẫu 3D: từ trạng thái từng nhịp suy ra tư thế, giải khớp hai đoạn rồi vẽ bằng three.js.
 const Pose = (() => {
-  const TH = .44, SH = .43, UA = .27, FA = .25, HIPW = .092; let SHW = .158; // nửa bề rộng vai, đổi theo người mẫu
+  const TH = .44, SH = .43, UA = .27, FA = .25, HIPW = .092; let SHW = .158, TAY = null; // TAY: null theo buổi tập, true/false do người tập chọn // nửa bề rộng vai, đổi theo người mẫu
   const onBench = (x, z) => Math.abs(z) < .2 && Math.abs(x) < .55;
   const base = h => ({ R: { x: .11, y: 0, z: HOME_Z, p: 0, yaw: 0 }, L: { x: -.11, y: 0, z: HOME_Z, p: 0, yaw: 0 }, px: 0, py: .938, pz: HOME_Z + .01, lean: .04, yaw: 0, sw: 0, tw: 0,
     hR: [.27, -.36, .08], hL: [-.27, -.36, .08], k: { R: 'd', L: 'd' } });
@@ -23,13 +23,30 @@ const Pose = (() => {
     // Dồn trọng lượng sang chân trụ, hông xoay theo chân bước trước
     st.tw = -Math.max(-.2, Math.min(.2, (r.z - l.z) * .4)) * Math.cos(st.yaw); return st;
   }
+  // Tay phối hợp với bước: mỗi động tác chân đi kèm một bài tay, cơ tay đang làm việc sáng theo.
+  // [x ra ngoài, y so với giữa vai, z ra trước] của bàn tay, rồi mức làm việc của từng nhóm cơ.
+  const ARM = {
+    cuon: [[[.2, -.07, .2], { bi: 1 }], [[.23, -.48, .06], { bi: .6 }]],
+    day: [[[.19, .49, .04], { sho: 1, tri: .9 }], [[.31, .03, .09], { sho: .7, tri: .5 }]],
+    nguc: [[[.13, -.02, .5], { chest: 1, tri: .9 }], [[.25, -.17, .02], { bi: .9, sho: .4 }]],
+    ngang: [[[.66, -.02, .06], { sho: 1 }], [[.24, -.47, .07], { sho: .5 }]],
+    chuv: [[[.45, .34, .06], { sho: 1, tri: .5 }], [[.2, -.2, .22], { sho: .5 }]],
+  };
+  const ARMOF = { basic: 'cuon', tap: 'cuon', knee: 'day', repeat: 'day', curl: 'nguc', over: 'ngang', touch: 'ngang', vstep: 'chuv' };
+  function armWork(st, b) {
+    const id = ARMOF[b.id] || 'cuon';
+    const on = id === 'chuv' ? b.i < 2 : b.id === 'repeat' ? b.k !== 'k' : b.id === 'touch' ? b.k === 'd' : b.id === 'tap' ? b.k === 't' : b.i % 2 === 0;
+    const [h, m] = ARM[id][on ? 0 : 1]; st.hR = h.slice(); st.hL = [-h[0], h[1], h[2]];
+    delete st.mus.shoR; delete st.mus.shoL; delete st.mus.chest;
+    for (const k in m) k === 'chest' ? st.mus.chest = m[k] : st.mus[k + 'R'] = st.mus[k + 'L'] = m[k];
+  }
   // Danh sách trạng thái sau từng nhịp của một đoạn.
   function compile(g, h) {
     if (g.kind === 'hold') return [stretch(g.pose)];
     let st = base(h); const out = [];
     for (const b of g.beats) {
       st = JSON.parse(JSON.stringify(st));
-      const stand = st[b.f === 'R' ? 'L' : 'R']; st.mus = muscles(b, onBench(stand.x, stand.z)); if (g.arms && !['march', 'tap', 'over', 'change'].includes(b.id)) st.mus.shoR = st.mus.shoL = .7;
+      const stand = st[b.f === 'R' ? 'L' : 'R']; st.mus = muscles(b, onBench(stand.x, stand.z)); const coTay = TAY ?? g.arms; if (coTay && !['march', 'tap', 'over', 'change'].includes(b.id)) st.mus.shoR = st.mus.shoL = .7;
       const F = st[b.f], o = b.f === 'R' ? 'L' : 'R', sup = st[o], sx = b.f === 'R' ? 1 : -1, y0 = onBench(b.x, b.z) ? h : 0;
       st.yaw = b.yaw; st.lift = b.lift || 0; st.move = b.f;
       Object.assign(F, { x: b.x, z: b.z, y: y0, p: 0, yaw: b.yaw + b.ty });
@@ -40,13 +57,7 @@ const Pose = (() => {
       // Chân vừa đứng yên quay theo người khi đang ở sàn
       if (['over', 'turn', 'straddle'].includes(b.id) && st.k[o] === 'd') sup.yaw = b.yaw;
       st.sw = b.k === 'd' ? sx : -sx; arms(st, o); st.lean = b.lab.startsWith('lên') ? .13 : .05;
-      if (g.arms) {
-        if (b.id === 'vstep') { const up = b.i < 2; st.hR = up ? [.42, .3, .05] : [.2, -.2, .22]; st.hL = up ? [-.42, .3, .05] : [-.2, -.2, .22]; if (b.i === 0) st[b.f === 'R' ? 'hL' : 'hR'] = b.f === 'R' ? [-.2, -.2, .22] : [.2, -.2, .22]; }
-        if (b.id === 'touch') { const open = b.k === 'd'; st.hR = open ? [.5, -.02, .05] : [.12, -.1, .3]; st.hL = open ? [-.5, -.02, .05] : [-.12, -.1, .3]; }
-        if (b.k === 'k') { st.hR = [.2, -.3, .16]; st.hL = [-.2, -.3, .16]; }
-        else if (b.id === 'knee' && b.i === 0 || b.id === 'repeat' && b.i < 5) { st.hR = [.18, .34, .12]; st.hL = [-.18, .34, .12]; }
-        if (b.id === 'curl') { const pull = b.i === 1; st.hR = pull ? [.26, -.2, -.06] : [.18, -.06, .38]; st.hL = pull ? [-.26, -.2, -.06] : [-.18, -.06, .38]; }
-      }
+      if (coTay && b.id !== 'march') armWork(st, b);
       out.push(finish(st));
     }
     return out;
@@ -145,7 +156,7 @@ const Pose = (() => {
     out.grip = s.grip && { R: s.grip.clasp ? .5 : s.grip.R?.curl || 0, L: s.grip.clasp ? .5 : s.grip.L?.curl || 0 };
     return out;
   }
-  return { compile, sample, solve, stretch, base, shoulder(v) { SHW = v; } };
+  return { compile, sample, solve, stretch, base, shoulder(v) { SHW = v; }, tay(v) { TAY = v; }, armMus: id => [...new Set((ARM[ARMOF[id] || 'cuon'] || []).flatMap(a => Object.keys(a[1])))] };
 })();
 
 function makeStage() {
@@ -235,7 +246,7 @@ function makeStage() {
     B.tail.forEach((g, i) => { a3.fromArray(tp, i * 3); b3.fromArray(tp, i * 3 + 3); g.position.copy(a3).add(b3).multiplyScalar(.5); g.quaternion.setFromUnitVectors(Y, a3.sub(b3).normalize()); });
   }
   // Lớp cơ: các bụng cơ nổi nhẹ trên da, đậm dần khi cơ làm việc
-  const mus = {}, lvl = {}, hot = new T.Color(0x12e29a).convertSRGBToLinear(); let musOn = true, mt = 0;
+  const mus = {}, lvl = {}, hot = new T.Color(0xd4231c).convertSRGBToLinear(); let musOn = true, mt = 0; for (const k of ['biR', 'biL', 'triR', 'triL']) mus[k] = [];
   const belly = (key, base, sx, sy, sz, p, pos) => { const m = base.clone(); m.userData = { c: base.color.clone() }; const o = mesh(new T.SphereGeometry(1, 22, 16), m, p || root); o.scale.set(sx, sy, sz); if (pos) o.position.set(...pos); o.castShadow = false; (mus[key] ||= []).push(o); return o; };
   const LM = { R: {}, L: {} };
   for (const [k, x] of [['R', 1], ['L', -1]]) {

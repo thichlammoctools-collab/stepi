@@ -60,9 +60,9 @@ input[type=checkbox]{width:28px;height:28px;accent-color:var(--ok);flex:none;mar
 #player .stage{background:none}
 .mapbox{position:absolute;left:12px;bottom:10px;width:clamp(104px,33%,180px);background:#fff;border-radius:16px;padding:6px;pointer-events:none}
 .mapbox .map{width:100%;height:auto}
-.side{position:absolute;right:12px;bottom:10px;display:grid;gap:8px;justify-items:end}.mus{display:grid;gap:5px;justify-items:end;margin-bottom:4px;pointer-events:none}.mus span{background:#fff;color:#2a1238;border-radius:10px;padding:4px 10px;font-size:14px;font-weight:700}.mus .on{background:#12e29a}
-.musbtn[aria-pressed=true]{background:var(--plum);color:#fff!important}.musbtn[aria-pressed=false]{background:#ffffff80}
-.viewbtn,.cobtn{background:#ffffff80}.viewbtn,.musbtn,.cobtn{border-radius:14px;padding:0 14px;font-weight:700;font-size:14px;color:var(--plum)}
+.side{position:absolute;right:12px;bottom:10px;display:grid;gap:8px;justify-items:end}.mus{display:grid;gap:5px;justify-items:end;margin-bottom:4px;pointer-events:none}.mus span{background:#fff;color:#2a1238;border-radius:10px;padding:4px 10px;font-size:14px;font-weight:700}.mus .on{background:#d4231c;color:#fff}
+.taybtn[aria-pressed=true],.musbtn[aria-pressed=true]{background:var(--plum);color:#fff!important}.taybtn[aria-pressed=false],.musbtn[aria-pressed=false]{background:#ffffff80}
+.viewbtn,.cobtn{background:#ffffff80}.viewbtn,.musbtn,.cobtn,.taybtn{border-radius:14px;padding:0 14px;font-weight:700;font-size:14px;color:var(--plum)}
 .nxt{position:absolute;left:12px;right:12px;top:8px;display:flex;justify-content:center;pointer-events:none}.nxt span{background:var(--plum);color:#fff;border-radius:14px;padding:8px 16px;font-weight:700;font-size:17px;display:flex;gap:12px;align-items:center}.nxt em{font:800 28px/1 'Baloo 2',sans-serif;color:var(--stage)}
 .watch{position:absolute;left:0;right:0;top:12px;text-align:center;pointer-events:none}.watch span{background:#fff;border-radius:12px;padding:7px 14px;font-weight:700}
 .dock{background:var(--plum);color:#fff;padding:14px 16px calc(12px + env(safe-area-inset-bottom,0px));border-radius:24px 24px 0 0;display:grid;gap:10px}
