@@ -1,13 +1,24 @@
-import sys; sys.path.insert(0,__import__('os').path.dirname(__file__))
+import sys; sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from build import *
 import os; OUT=os.environ.get('OUT','nhan-vat/'); os.makedirs(OUT,exist_ok=True)
+MUSC={f'armslegs/{s}-{p}-muscle-incr':k for s in 'lr' for p,k in(('upperarm',.9),('upperarm-shoulder',1.),('lowerarm',.6),('upperleg',.7),('lowerleg',.8))}
+MUSC.update({'torso/torso-muscle-pectoral-incr':.35,'torso/torso-muscle-dorsi-incr':.8,'torso/torso-scale-horiz-incr':.15,'torso/torso-vshape-incr':.35,'measure/measure-neck-circ-incr':.4,'stomach/stomach-tone-incr':.8})
 CF={'nu':dict(g='female',macro=dict(muscle=.6,weight=.4,height=.6,prop=.85,cup=.42,firm=.7),shw=.158,mod={'expression/units/asian/mouth-corner-puller':.75,'expression/units/asian/mouth-retraction':.15,'expression/units/asian/eyebrows-left-inner-up':.35,'expression/units/asian/eyebrows-right-inner-up':.35,'head/head-oval':.35,'head/head-age-decr':.3,'eyes/l-eye-scale-incr':.3,'eyes/r-eye-scale-incr':.3},
-      tee='female_sportsuit01',leg='female_sportsuit01',sleeveless=.148,tie=0x2f86e0,shoe='shoes05',hair='ponytail01',brow=os.environ.get('BROW','eyebrow010'),lash='eyelashes02',skin='skin_young_asian_female.jpg',teec=(82,152,236),legc=(62,126,214),trim=(28,70,140),stripe=(130,190,250),hairc=(22,26,24)),
-    'nam':dict(g='male',macro=dict(muscle=.92,weight=.5,height=.6,prop=.85),shw=.186,mod={'expression/units/asian/mouth-corner-puller':.6},
-      tee='male_casualsuit06',leg='male_casualsuit04',shoe='shoes05',hair="short01",brow='eyebrow009',lash='eyelashes01',skin='skin_young_asian_male.jpg',teec=(30,38,32),legc=(28,34,32),hairc=(20,24,22))}
+      tee='female_sportsuit01',leg='female_sportsuit01',shorts=.42,sleeveless=.148,tie=0x2f86e0,shoe='shoes05',hair='ponytail01',brow=os.environ.get('BROW','eyebrow010'),lash='eyelashes02',skin='skin_young_asian_female.jpg',teec=(82,152,236),legc=(62,126,214),trim=(28,70,140),stripe=(130,190,250),hairc=(22,26,24)),
+    'nam':dict(g='male',macro=dict(muscle=1.,weight=.56,height=.6,prop=.9),shw=.196,mod={'expression/units/asian/mouth-corner-puller':.6,**{n:k for n,k in MUSC.items() if n in mh.TM['targets']}},
+      tee='male_casualsuit06',leg='male_casualsuit04',sleeveless=None if os.environ.get('TEE') else .150,shorts=.80,shoe='shoes05',hair=os.environ.get('HAIR','short01'),brow='eyebrow009',lash='eyelashes01',skin='skin_young_asian_male.jpg',teec=tuple(map(int,os.environ.get('TEEC','30,34,34').split(','))),legc=(24,27,29),hairc=(20,24,22))}
 def comp(p,pred):
     k=comps(p.tv,len(p.P)); ok=np.array([pred(p.P[k==k[i]]) for i in p.tv[:,0]]) if 0 else None
     u=np.unique(k); good={q for q in u if pred(p.P[k==q])}; return p.keep(np.array([k[a] in good for a in p.tv[:,0]]))
+def weld(p,f): # đỉnh nằm rất sát đường cắt thì đẩy hẳn lên đường cắt, tránh tam giác vụn làm mép răng cưa
+    P=p.P.copy(); g=np.zeros_like(P); used=np.zeros(len(P),bool); used[p.tv.ravel()]=True
+    for a,b,c_ in p.tv:
+        for i,j in((a,b),(b,c_),(c_,a)):
+            if (f[i]>0)!=(f[j]>0):
+                t=f[i]/(f[i]-f[j])
+                if t<.3: g[i]=P[i]+(P[j]-P[i])*t; used[i]=False; f[i]=0 if False else f[i]
+                elif t>.7: g[j]=P[i]+(P[j]-P[i])*t; used[j]=False
+    m=(~used)&(np.abs(g).sum(1)>0); P[m]=g[m]; return P,p.tv,p.tu
 def tint(img,col,gain=1.): a=np.asarray(img.convert('L')).astype(np.float32)/255*gain; return Image.fromarray(np.clip(a[:,:,None]*np.array(col),0,255).astype(np.uint8))
 def raster(uvt,n):
     from PIL import ImageDraw; m=Image.new('L',(n,n)); d=ImageDraw.Draw(m)
@@ -20,9 +31,15 @@ for key in (sys.argv[1:] or CF):
     tee=comp(fit(c,find('outfits',cf['tee'])['file']),top); leg=comp(fit(c,find('outfits',cf['leg'])['file']),bot); shoe=fit(c,find('shoes',cf['shoe'])['file']); hair=fit(c,find('hair',cf['hair'])['file']); brow=fit(c,find('eyebrows',cf['brow'])['file']); lash=fit(c,find('eyelashes',cf['lash'])['file']); teeth=fit(c,'proxies/teeth_teeth_base.pack'); eyes=fit(c,'proxies/eyes_low-poly.pack')
     lr=c.raw; c.raw=c.rawb; lb=fit(c,find('eyelashes',cf['lash'])['file']); c.raw=lr
     hem(tee,8)
+    if key=='nam': # tóc mái vuốt cao
+        fz=np.sign(brow.P[:,2].mean()-c.O['hea'][2]); h_=hair.P; w_=np.clip((h_[:,1]-(h_[:,1].max()-.075))/.06,0,1); fr=np.clip((h_[:,2]-c.O['hea'][2])*fz/.08,0,1)
+        hair.P=h_+np.stack([0*w_,w_*(.008+.030*fr),w_*fr*.006*fz],1)
     # áo phồng nhẹ, quần ôm
-    if cf.get('sleeveless'): clip(tee,lambda P:cf['sleeveless']-np.abs(P[:,0])+np.clip(P[:,1]-.45,0,None)*.3)
+    bala=key=='nam' and cf.get('sleeveless')
+    if bala: pass
+    elif cf.get('sleeveless'): clip(tee,lambda P:np.where((key=='nam')&(P[:,1]<.27)&(np.abs(P[:,0])<.2),.05,cf['sleeveless']-np.abs(P[:,0])+np.clip(P[:,1]-.45,0,None)*.3))
     n=vnorm(tee.P,tee.tv); tee.P=tee.P+n*(.006 if key=='nu' else .005)
+    if bala: tee=Part('ao',body.P[:1].copy(),body.tv[:0],body.tu[:0],body.uv[:1],body.W[:1])
     if cf.get('shorts'):
         def f(P):
             r=np.zeros(len(P))
@@ -32,13 +49,19 @@ for key in (sys.argv[1:] or CF):
     if cf.get('shorts'): hem(leg,3)
     else: n=vnorm(leg.P,leg.tv); leg.P=leg.P+n*.002
     used=np.zeros(len(body.P),bool); used[body.tv.ravel()]=True; N0=vnorm(body.P,body.tv); cov=np.zeros(len(body.P),bool); ids=np.where(used&(body.P[:,1]<.62))[0]
-    al=[tee,leg,shoe]; P=np.concatenate([p.P for p in al]); of=np.cumsum([0]+[len(p.P) for p in al[:-1]]); tv=np.concatenate([p.tv+o for p,o in zip(al,of)])
+    al=[leg,shoe] if bala else [tee,leg,shoe]; P=np.concatenate([p.P for p in al]); of=np.cumsum([0]+[len(p.P) for p in al[:-1]]); tv=np.concatenate([p.tv+o for p,o in zip(al,of)])
     near=np.abs(P[tv].mean(1)[:,1]); cov[ids]=hits(body.P[ids],N0[ids],P,tv,.075 if cf.get('shorts') else .05)
     hand=body.W[:,[IX[x+s] for s in 'RL' for x in(('ua','ub','fa','han') if cf.get('sleeveless') else ('fa','han'))]].sum(1)>.5; cov[hand]=False; toe=body.W[:,[IX[x+s] for s in 'RL' for x in('to',)]].sum(1)>.2; cov[toe]=True
     cv=erode(cov,body.tv,0,3); Nb=vnorm(body.P,body.tv); body.keep(~cv[body.tv].all(1)); body.P=body.P-Nb*(.009*cov)[:,None]
+    if bala: # áo ba lỗ là chính bề mặt thân, cắt theo đường cổ và nách nên mép gọn, da không lòi qua
+        tee=Part('ao',body.P.copy(),body.tv.copy(),body.tu.copy(),body.uv.copy(),body.W.copy()); tw=tee.W[:,[IX[b] for b in ('pel','spi','che','claR','claL','nec')]].sum(1)
+        def tank(P):
+            x=np.abs(P[:,0]); y=P[:,1]; xl=np.interp(y,[0,.25,.34,.40,.55],[.4,.4,.165,.14,.125]); neck=np.interp(P[:,2],[-.06,.02],[.378,.452])+22*x**2
+            return np.minimum.reduce([y+.05,xl-x,neck-y,(tw-.2)*.2])
+        fb=tank(body.P); body.keep(~(fb[body.tv]>0.004).all(1)); clip(tee,tank); tee.uv=np.full_like(tee.uv,.004); tee.P=tee.P+vnorm(tee.P,tee.tv)*(.003+.008*ss(.16,.07,tee.P[:,1]))[:,None]
     nl=vnorm(leg.P,leg.tv); lc=hits(leg.P,nl,tee.P,tee.tv,.05)&(leg.P[:,1]>-.25); le=erode(lc,leg.tv,0,1); leg.keep(~le[leg.tv].all(1)); leg.P=leg.P-nl*(.006*lc)[:,None]
     sk_=hits(shoe.P,vnorm(shoe.P,shoe.tv),leg.P,leg.tv,.05)&(shoe.P[:,1]>shoe.P[:,1].min()+.1); shoe.keep(~sk_[shoe.tv].all(1)); n_=shoe.P-c.O['ftR']; shoe.P=shoe.P-vnorm(shoe.P,shoe.tv)*(.01*sk_)[:,None]
-    shell(tee,.012); shell(leg,.012)
+    (key=='nu' or not cf.get('sleeveless')) and shell(tee,.012); shell(leg,.012)
     # tóc đuôi ngựa theo chuỗi xương
     tail=None
     if key=='nu':
@@ -84,6 +107,47 @@ for key in (sys.argv[1:] or CF):
     y0=int(1024*(1-.59)) if key=='nu' else int(1024*(1-.60)); A=T.copy(); inleg=np.zeros((1024,1024),bool); lm=np.asarray(raster(leg.uv[leg.tu],1024).filter(ImageFilter.MaxFilter(5)))>0; tm=np.asarray(raster(tee.uv[tee.tu],1024).filter(ImageFilter.MaxFilter(5)))>0; A[lm&~tm]=Lg[lm&~tm]; print('chồng UV',(lm&tm).sum()); nm_=np.asarray(nm).copy()
     # vải thun gần như phẳng: giảm nếp quần jean
     nm_[lm&~tm]=(128+(nm_[lm&~tm].astype(float)-128)*(.25 if key=='nu' else .55)).clip(0,255).astype(np.uint8); nm_[~(lm|tm)]=[128,128,255]
+    if key=='nam':
+        from PIL import ImageDraw
+        from PIL import Image as _I, ImageDraw
+        def clipT(U,F): # phần tam giác (trong ảnh) nơi F>0
+            qq=[]
+            for i in range(len(F)):
+                j=(i+1)%len(F)
+                if F[i]>0: qq.append(i)
+                if (F[i]>0)!=(F[j]>0): qq.append((i,j,F[i]/(F[i]-F[j])))
+            return qq
+        mk=_I.new('L',(2048,2048)); dr=ImageDraw.Draw(mk)
+        for sx,sd in((1,'R'),(-1,'L')):
+            h0,h1=c.N['th'+sd],c.N['sh'+sd]
+            t_=np.clip((leg.P[:,1]-h0[1])/(h1[1]-h0[1]),0,1.2); ax=h0+(h1-h0)*t_[:,None]; an=np.arctan2(leg.P[:,2]-ax[:,2],(leg.P[:,0]-ax[:,0])*sx)
+            for t,u in zip(leg.tv,leg.tu):
+                if (leg.P[t,0]*sx).mean()<0 or np.abs(an[t]).max()>1.2 or leg.P[t,1].min()>h0[1]-.02: continue
+                for off in(-.17,0,.17):
+                    a_=an[t]-off; pts=[leg.uv[k] for k in u]; val=list(a_)
+                    for sign in(1,-1):
+                        F=[.05+sign*v for v in val]; qq=clipT(pts,F); np_,nv=[],[]
+                        for e_ in qq:
+                            if isinstance(e_,tuple): i,j,w=e_; np_.append(pts[i]+(pts[j]-pts[i])*w); nv.append(val[i]+(val[j]-val[i])*w)
+                            else: np_.append(pts[e_]); nv.append(val[e_])
+                        pts,val=np_,nv
+                    if len(pts)>2: dr.polygon([(x*2048,(1-y)*2048) for x,y in pts],fill=255,outline=255)
+        st_=np.asarray(mk.resize((1024,1024),_I.LANCZOS))>90; A[st_]=(228,228,228)
+        da=np.asarray(Image.open(OUT+'nam-da.webp').convert('RGB')).copy()
+        lim=c.N['ftR'][1]+(c.N['shR'][1]-c.N['ftR'][1])*.50
+        from PIL import Image as _I; S_=2048; mk_=_I.new('L',(S_,S_)); dr=ImageDraw.Draw(mk_)
+        for t_,u_ in zip(body.tv,body.tu):
+            P_=body.P[t_]; U=body.uv[u_]
+            if P_[:,1].min()>=lim or np.abs(P_[:,0]).max()>.45: continue
+            poly=[]
+            for i in range(3):
+                j=(i+1)%3; di=lim-P_[i,1]; dj=lim-P_[j,1]
+                if di>0: poly.append(U[i])
+                if (di>0)!=(dj>0): poly.append(U[i]+(U[j]-U[i])*di/(di-dj))
+            if len(poly)>2: dr.polygon([(x*S_,(1-y)*S_) for x,y in poly],fill=255,outline=255)
+        sock=np.asarray(mk_.resize((1024,1024),_I.LANCZOS))>100
+        da[sock]=(222,222,220); sv(Image.fromarray(da),'da',88)
+    if key=='nam': A[-12:,:12]=cf['teec']; nm_[-12:,:12]=(128,128,255)
     sv(Image.fromarray(A),'do',84); sv(Image.fromarray(nm_).resize((512,512),Image.LANCZOS),'vai',82)
     if key=='nu':
         s0=np.asarray(Image.open(TX+'outfit_shoes05.jpg').convert('RGB').resize((512,512),Image.LANCZOS)).astype(float); g_=s0.mean(2); gr=np.clip((s0[:,:,1]-np.maximum(s0[:,:,0],s0[:,:,2]))/40,0,1)[:,:,None]; w_=ss(95,150,g_)[:,:,None]

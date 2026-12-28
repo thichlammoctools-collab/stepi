@@ -161,11 +161,17 @@ function makeStage() {
   const M = (c, r = .75) => new T.MeshStandardMaterial({ color: new T.Color(c).convertSRGBToLinear(), roughness: r });
   const skin = M(0xc98a63), top = M(0xffffff), leg = M(0x5b2482), hair = M(0x1d0c18, .5), red = M(0xe32b1c, .5), blue = M(0x1a57f0, .5), sole = M(0xffffff);
   let root = sc; const mesh = (g, m, p = root) => { const o = new T.Mesh(g, m); o.castShadow = true; o.receiveShadow = true; p.add(o); return o; };
-  // Phòng tập: sàn gỗ, tường tròn màu logo (mặt phía gần máy quay tự ẩn), logo treo quanh tường
+  // Phòng tập: nền xi măng, tường tròn màu logo (mặt phía gần máy quay tự ẩn), logo treo quanh tường
   const lin = c => new T.Color(c).convertSRGBToLinear(), flat = (c, o) => new T.MeshBasicMaterial({ color: lin(c), ...o });
   const paint = (w, h, fn) => { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; return t; };
-  const wood = paint(512, 512, (x, w, h) => { for (let i = 0; i < 8; i++) { let y = -((i * 197) % 300); while (y < h) { const L = 210 + ((i * 71 + y * 13) % 130 + 130) % 130, v = ((i * 37 + Math.round(y) * 7) % 23 + 23) % 23; x.fillStyle = `rgb(${196 + v},${146 + v},${92 + v * .7})`; x.fillRect(i * 64, y, 63, L - 2); x.fillStyle = 'rgba(90,50,20,.13)'; for (let k = 0; k < 5; k++) x.fillRect(i * 64 + 6 + k * 12, y + 10 + (k * 41) % 60, 1.5, L - 80); y += L; } } }); wood.repeat.set(3, 3);
-  const R0 = 3.4, floor = new T.Mesh(new T.CircleGeometry(R0, 64), new T.MeshStandardMaterial({ map: wood, roughness: .55 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; sc.add(floor);
+  // Nền xi măng: xám, loang nhẹ, rỗ hạt li ti, có khe co giãn thành ô lớn
+  const cement = paint(1024, 1024, (x, w, h) => { let n = 7; const rnd = () => (n = n * 16807 % 2147483647) / 2147483647;
+    x.fillStyle = '#76746f'; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 260; i++) { const cx = rnd() * w, cy = rnd() * h, r = 30 + rnd() * 120, c = rnd() < .5 ? '55,54,50' : '150,148,142';
+      for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) { const g = x.createRadialGradient(cx + dx, cy + dy, 0, cx + dx, cy + dy, r); g.addColorStop(0, `rgba(${c},.16)`); g.addColorStop(1, `rgba(${c},0)`); x.fillStyle = g; x.fillRect(cx + dx - r, cy + dy - r, 2 * r, 2 * r); } }
+    for (let i = 0; i < 26000; i++) { x.fillStyle = rnd() < .6 ? `rgba(60,58,55,${.12 + rnd() * .3})` : `rgba(176,174,168,${.12 + rnd() * .3})`; const r = rnd() < .985 ? 1.2 : 2.6; x.fillRect(rnd() * w, rnd() * h, r, r); }
+    x.fillStyle = 'rgba(70,68,64,.55)'; x.fillRect(0, 0, w, 3); x.fillRect(0, 0, 3, h); }); cement.repeat.set(3, 3);
+  const R0 = 3.4, floor = new T.Mesh(new T.CircleGeometry(R0, 64), new T.MeshStandardMaterial({ map: cement, roughness: .92 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; sc.add(floor);
   const room = new T.Group(); sc.add(room);
   const band = (y0, y1, c, rad = R0) => { const o = new T.Mesh(new T.CylinderGeometry(rad, rad, y1 - y0, 72, 1, true), flat(c, { side: T.BackSide })); o.position.y = (y0 + y1) / 2; room.add(o); };
   band(0, .09, 0x10261f); band(.09, .5, 0x12302a); band(.5, .56, 0x3a84d8); band(.56, 2.7, 0xffd800); band(2.7, 2.76, 0x3a84d8); band(2.76, 7, 0x12302a);

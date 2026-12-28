@@ -96,9 +96,24 @@ input[type=checkbox]{width:28px;height:28px;accent-color:var(--ok);flex:none;mar
 .cd{place-items:start center;font-size:clamp(110px,30vw,170px)}
 #player.guiding .mus{display:grid}
 .nxt{justify-content:flex-start}.side button{white-space:nowrap;padding:0 12px}
-.gb{flex:1;grid-template-columns:auto 1fr}.gb button{padding:0 14px;min-height:56px;white-space:nowrap}#player.guiding :is(.bpm,#skip){display:none}
+.gb{flex:1;grid-template-columns:auto 1fr}.gb button{padding:0 14px;min-height:56px;white-space:nowrap}#player.guiding .bpm{visibility:hidden}
 canvas.face,#player .stage canvas.face{position:absolute;inset:128px auto auto 12px;width:clamp(92px,28%,120px);height:auto;aspect-ratio:1;border-radius:50%;border:4px solid #fff;background:#ffe08a;pointer-events:none;cursor:default}
 
 .why{margin:0;font-size:14px;line-height:1.45;background:#ffffff1c;border-radius:10px;padding:8px 10px}
 .why-d{border:1px solid #88888855;border-radius:12px;padding:10px 12px}.why-d summary{cursor:pointer;display:flex;flex-direction:column;gap:2px}.why-d p{margin:8px 0 0}
 @media(max-height:720px) and (orientation:portrait){#player.guiding .why{font-size:13px;line-height:1.35}#player.guiding .tip{display:none}}
+/* Màn tập: nút điều khiển bên phải, bước chân bên dưới */
+.rail{position:absolute;right:8px;bottom:8px;display:grid;justify-items:center;gap:6px;z-index:2}
+.rail .ib{background:#fffffff0;color:var(--plum);box-shadow:0 2px 8px #0003}.rail .pp{width:58px;height:58px;border-radius:18px;background:var(--plum);color:#fff}
+.rail .bpm{display:grid;justify-items:center;gap:2px;background:#ffffffb8;border-radius:16px;padding:0;color:#2a1238}.rail .bpm span{min-width:0}.rail .bpm small{font-size:11px}
+#player .mus{left:10px;right:auto;justify-items:start}#player .side{left:10px;right:auto;gap:8px;justify-content:flex-start}
+#player canvas.face{inset:10px 10px auto auto}
+.feet{display:flex;gap:8px;align-items:stretch;justify-content:center}.feet .mapbox{position:static;flex:none;width:clamp(128px,40%,180px);align-self:center}.feet .mapbox[hidden]{display:none}
+.feet .chips{flex:1;grid-template-columns:repeat(2,minmax(0,1fr));align-content:stretch}.feet .chips[hidden]{display:none}.feet .chips div{display:grid;align-content:center}
+.feet:not(:has(>:not([hidden]))){display:none}
+.dock .ctl:has(.gb[hidden]){display:none}.dock .gb{grid-template-columns:auto 1fr}
+@media(max-height:720px){.rail{gap:4px;right:6px;bottom:6px}.rail .ib{width:40px;height:40px}.rail .pp{width:48px;height:48px}.rail .bpm span{font-size:13px}.feet .mapbox{width:clamp(96px,30%,140px)}.feet .chips div{padding:3px;font-size:13px}.dock .big{font-size:28px}}
+.rail{top:6px;left:0;display:flex;flex-direction:column;flex-wrap:wrap-reverse;justify-content:flex-end;align-content:flex-start;align-items:center;pointer-events:none}.rail>*{pointer-events:auto;flex:none}
+#player .stage canvas.face{inset:8px 68px auto auto;width:clamp(72px,22%,104px)}
+#player.guiding .tip:has(+.why:not([hidden])){display:none}
+#player.guiding .dock{gap:6px}#player.guiding .feet .mapbox{width:clamp(84px,24%,120px)}#player.guiding .feet .chips div{padding:3px;font-size:13px}#player.guiding .feet .chips b{font-size:14px}#player.guiding .dock .gb button{min-height:46px}#player.guiding .dock .big{font-size:28px}#player.guiding .why{font-size:13px;line-height:1.35}

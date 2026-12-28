@@ -52,20 +52,20 @@ def make(cfg):
             P=G[par[n]] if par[n] else np.eye(4); L=np.eye(4)
             if n.startswith('finger'):
                 f,k=int(n[6]),int(n[8]); s=n[-1]; d=nz(Tl[n]-H[n]); kn=H['finger2-1.'+s]-H['finger5-1.'+s]; ax=nz(kn)
-                a=curl[k-1]*(.82+.09*f) if f>1 else [.14,.34,.34][k-1]*cfg.get('thumb',1)
+                a=curl[k-1]*(.9+.05*f) if f>1 else [.14,.34,.34][k-1]*cfg.get('thumb',1)
                 wd=nz(H['finger3-1.'+s]-H['wrist.'+s]); sg=1 if s=='L' else -1
                 R=rot(ax,a*cfg.get('csg',1)*sg)
                 if k==1 and f!=3: # khép các ngón lại
                     to=nz(Tl['finger3-1.'+s]-H['finger3-1.'+s]) if f>1 else nz(Tl['finger2-1.'+s]-H['finger2-1.'+s])
                     c_=np.cross(d,to); ang=np.arctan2(np.linalg.norm(c_),d@to)
-                    if ang>1e-4: R=R@rot(c_,ang*(close if f>1 else close*.45))
+                    if ang>1e-4: R=R@rot(c_,ang*((close*1.3 if f==5 else close) if f>1 else .5))
                 L[:3,:3]=R; L[:3,3]=H[n]-R@H[n]
             G[n]=P@L
         GM=np.stack([G[n] for n in names])
         def pose(v):
             A=np.einsum('vb,bij->vij',W,GM); return np.einsum('vij,vj->vi',A[:,:3,:3],v)+A[:,:3,3]
         return pose
-    pose=poser(cfg.get('curl',[.42,.66,.44]),.88)
+    pose=poser(cfg.get('curl',[.5,.78,.5]),2.1)
     vg=poser([1.0,1.25,.85],.95)(v0)
     v0=pose(v0); vb=pose(vb); vs=pose(vs); vt=pose(vt)
     f=np.array([-1,1,-1.]); v0=v0*f; vb=vb*f; vs=vs*f; vt=vt*f; vg=vg*f; H={k:x*f for k,x in H.items()}; Tl={k:x*f for k,x in Tl.items()}

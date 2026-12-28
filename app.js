@@ -8,7 +8,7 @@ Sound.set.music = S.music; Sound.set.voice = S.voice;
 let cloud = null, tab = 'home', cur = 0;
 function save(up = true) { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} if (up && cloud) cloud(); }
 const ICON = { home: '<path d="M4 18h16M6 18v-5h12v5M12 9V4M9 6l3-3 3 3"/>', path: '<path d="M5 20h4v-5h5v-5h5V5"/>', lib: '<path d="M8 3c3 0 3 4 2 7s-4 3-4 0 0-7 2-7zM6 15h4v2a2 2 0 0 1-4 0zM16 7c-3 0-3 4-2 7s4 3 4 0 0-7-2-7zM14 19h4a2 2 0 0 1-4 0z"/>', care: '<path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-3 4.500 4.500 0 0 1 8 3c0 6-8 11-8 11z"/>',
-  play: '<path d="M7 4l13 8-13 8z" fill="currentColor"/>', pause: '<path d="M8 5v14M16 5v14" stroke-width="4"/>', next: '<path d="M5 5l9 7-9 7zM19 5v14"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', back: '<path d="M15 5l-7 7 7 7"/>', minus: '<path d="M6 12h12"/>', plus: '<path d="M6 12h12M12 6v12"/>', out: '<path d="M8 6h10v10M18 6L6 18"/>', tick: '<path d="M5 13l5 5 9-11"/>' };
+  play: '<path d="M7 4l13 8-13 8z" fill="currentColor"/>', pause: '<path d="M8 5v14M16 5v14" stroke-width="4"/>', next: '<path d="M5 5l9 7-9 7zM19 5v14"/>', prev: '<path d="M19 5l-9 7 9 7zM5 5v14"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', back: '<path d="M15 5l-7 7 7 7"/>', minus: '<path d="M6 12h12"/>', plus: '<path d="M6 12h12M12 6v12"/>', out: '<path d="M8 6h10v10M18 6L6 18"/>', tick: '<path d="M5 13l5 5 9-11"/>' };
 const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
 const stage = makeStage(); if (stage) stage.coach(S.coach);
 const H = () => S.level ? .1 : 0;
@@ -32,7 +32,7 @@ function loop(ms) {
   // Máy vẽ không kịp thì giảm độ nét từng bậc để giữ chuyển động đều
   if (++warm > 40 && dt < 250) { slow = slow * .96 + dt * .04; if (stage && slow > 21) { stage.slower(); slow = 14; warm = 0; } } else slow = 14;
   const f = Engine.frame(ms), pose = Pose.sample(f.get, f.u), F = f.a.move && !f.a.still && f.a[f.a.move]; if (stage && !stage.paused) stage.draw(pose, F && f.a.k[f.a.move] !== 'k' && f.a.k[f.a.move] !== 'c' ? { k: f.a.move, u: f.u, x: F.x, y: F.y, z: F.z } : null);
-  if (!live || !live.isConnected) live = $('.map[data-live]', host); if (live) drawMap(live, pose, f.b); onFrame && onFrame(f);
+  if (!live || !live.isConnected) live = $('.map[data-live]', host.closest('#player') || host); if (live) drawMap(live, pose, f.b); onFrame && onFrame(f);
 }
 requestAnimationFrame(loop);
 if (stage) { let x = null; stage.el.addEventListener('pointerdown', e => { x = e.clientX; stage.el.setPointerCapture(e.pointerId); }); stage.el.addEventListener('pointermove', e => { if (x != null) { stage.spin((e.clientX - x) * .009); x = e.clientX; } }); for (const n of ['pointerup', 'pointercancel']) stage.el.addEventListener(n, () => x = null); }
@@ -170,9 +170,10 @@ function play(n, from = 0) {
   cur = n; const P = $('#player'), L = plans[n], tot = L.reduce((a, g) => a + segSecs(g), 0); Engine.stop();
   $('#app').inert = true; P.hidden = false; act = 0; lastT = 0;
   P.innerHTML = `<div class="pt"><div class="bars">${L.map(g => `<i style="flex:${segSecs(g) / tot}"><u></u></i>`).join('')}</div><div class="grow"><b id="ph"></b><span id="rm"></span></div><button class="ib" id="pain1" style="width:auto;padding:0 14px;font-weight:700">Thấy đau</button><button class="ib" id="quit" aria-label="Kết thúc buổi">${ic('x')}</button></div>
-  <div class="stage"><div class="mapbox">${mapSVG(S.level).replace('class="map"', 'class="map" data-live')}</div>${musHTML}<div class="cd" hidden aria-hidden="true"></div><canvas class="face" hidden aria-hidden="true"></canvas></div>
-  <div class="dock"><div class="cue"><div class="watch" hidden>Đứng yên xem trước</div><div class="nxt" hidden><em></em><b></b></div></div><div class="big" id="nm"></div><div class="tip" id="tp"></div><p class="why" hidden></p><div class="chips"></div><div class="blocks" hidden></div><div class="clock" hidden></div>
-  <div class="ctl"><div class="gb" hidden><button id="again">Xem lại</button><button id="gonow">Vào tập ngay</button></div><div class="bpm"><button class="ib" id="slow" aria-label="Chậm lại">${ic('minus')}</button><span id="bpm"></span><button class="ib" id="fast" aria-label="Nhanh hơn">${ic('plus')}</button></div><button class="ib pp" id="pp" aria-label="Tạm dừng">${ic('pause')}</button><button class="ib" id="skip" aria-label="Bỏ qua đoạn này">${ic('next')}</button></div></div>`;
+  <div class="stage">${musHTML}<div class="cd" hidden aria-hidden="true"></div><canvas class="face" hidden aria-hidden="true"></canvas>
+    <div class="rail"><button class="ib" id="prev" aria-label="Quay lại đoạn trước">${ic('prev')}</button><button class="ib pp" id="pp" aria-label="Tạm dừng">${ic('pause')}</button><button class="ib" id="skip" aria-label="Bỏ qua đoạn này">${ic('next')}</button><div class="bpm"><button class="ib" id="fast" aria-label="Nhanh hơn">${ic('plus')}</button><span id="bpm"></span><button class="ib" id="slow" aria-label="Chậm lại">${ic('minus')}</button></div></div></div>
+  <div class="dock"><div class="cue"><div class="watch" hidden>Đứng yên xem trước</div><div class="nxt" hidden><em></em><b></b></div></div><div class="big" id="nm"></div><div class="tip" id="tp"></div><p class="why" hidden></p><div class="feet"><div class="mapbox">${mapSVG(S.level).replace('class="map"', 'class="map" data-live')}</div><div class="chips"></div></div><div class="blocks" hidden></div><div class="clock" hidden></div>
+  <div class="ctl"><div class="gb" hidden><button id="again">Xem lại</button><button id="gonow">Vào tập ngay</button></div></div></div>`;
   mount($('.stage', P)); bindView(); bindMus();
   const el = { bars: $$('.bars u', P), ph: $('#ph'), rm: $('#rm'), nm: $('#nm'), tp: $('#tp'), ch: $('.chips', P), ck: $('.clock', P), wt: $('.watch', P), nx: $('.nxt', P), fc: $('.face', P), cd: $('.cd', P), bk: $('.blocks', P), gb: $('.gb', P), bp: $('.bpm', P), mu: $('.mus', P), bpm: $('#bpm') }, txt = (e, t) => { if (e.textContent !== t) e.textContent = t; };
   const mb = $('.mapbox', P);
@@ -203,6 +204,9 @@ function play(n, from = 0) {
   const pp = $('#pp'), ref = () => { pp.innerHTML = ic(Engine.paused ? 'play' : 'pause'); pp.setAttribute('aria-label', Engine.paused ? 'Tập tiếp' : 'Tạm dừng'); };
   const tog = v => { if (v ?? Engine.paused) { Sound.init(); lastT = 0; Engine.play(); wake(true); } else { Engine.pause(); wake(false); } ref(); }; P.tog = tog;
   pp.onclick = () => tog(); $('#skip').onclick = () => Engine.go(Engine.i + 1);
+  // lui: đang tập thì về đầu bài này (xem lại hướng dẫn), đang ở đầu bài thì về bài trước
+  const head = i => { while (i > 0 && !L[i].guide && (L[i - 1].guide || L[i - 1].ready)) i--; return i; };
+  $('#prev').onclick = () => { const a = head(Engine.i); Engine.go(a < Engine.i ? a : head(Math.max(0, a - 1))); };
   const tempo = d => { S.mul = Math.min(1.1, Math.max(.7, Math.round((S.mul + d) * 20) / 20)); Engine.mul(S.mul); save(); }; $('#slow').onclick = () => tempo(-.05); $('#fast').onclick = () => tempo(.05);
   $('#quit').onclick = () => { tog(false); const s = sheet(`<h2>Dừng buổi tập?</h2><p>Nếu còn sức, đi tới phần giãn cơ cho cơ thể hạ nhịp từ từ. Bạn có thể tập tiếp buổi này trong ba giờ tới.</p><button class="btn" id="a">Tập tiếp</button><button class="btn alt" id="b">Đến phần hạ nhịp và giãn cơ</button><button class="btn alt" id="c">Thoát</button>`); $('#a', s).onclick = () => { sheet(); tog(true); }; $('#b', s).onclick = () => { sheet(); Engine.go(Math.max(Engine.i, L.findIndex(g => g.phase === 'Hạ nhịp'))); tog(true); }; $('#c', s).onclick = () => { sheet(); close(); show('home'); }; };
   $('#pain1').onclick = () => { tog(false); const s = sheet(`<h2>Bạn đau ở đâu?</h2><button class="btn danger" id="a">Ngực, khó thở, chóng mặt</button><button class="btn alt" id="b">Khớp đau nhẹ, dưới 4 trên 10</button><button class="btn alt" id="c">Khớp đau từ 4 trên 10 trở lên</button><button class="btn alt" id="d">Chỉ mỏi cơ, tập tiếp</button>`);

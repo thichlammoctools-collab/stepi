@@ -15,13 +15,15 @@ function makeCoach(T, parent, D, onReady) {
     if (p.mus) { g.setAttribute('mA', new T.BufferAttribute(a('a'), 4, true)); g.setAttribute('mB', new T.BufferAttribute(a('b'), 4, true)); g.setAttribute('mC', new T.BufferAttribute(a('c'), 2, true)); }
     if (p.at.d) { g.setAttribute('shut', f('d', .05 / 32767)); if (p.at.e) { g.setAttribute('cuoi', f('e', .05 / 32767)); g.setAttribute('noi', f('f', .05 / 32767)); g.setAttribute('nam', f('g', .05 / 32767)); } } g.setIndex(new T.BufferAttribute(a('i'), 1));
     const m = new T.MeshStandardMaterial({ map: tex(p.t), roughness: p.r, side: p.ds ? T.DoubleSide : T.FrontSide }); if (p.b) m.normalMap = tex(p.b, false);
+    const skin = p.n === 'da'; if (skin) { m.color.setRGB(.86, .77, .73); m.roughness = .5; }
     if (p.al === 1) { m.alphaTest = .42; m.alphaToCoverage = true; } if (p.al === 2) { m.transparent = true; m.depthWrite = false; }
     if (p.mus || p.at.d) m.onBeforeCompile = s => {
       Object.assign(s.uniforms, U);
+      if (skin) s.fragmentShader = s.fragmentShader.replace('#include <output_fragment>', 'float vien=pow(1.-saturate(dot(geometry.normal,geometry.viewDir)),2.);outgoingLight+=diffuseColor.rgb*vec3(.11,.035,.022)*(.45+vien);\n#include <output_fragment>');
       s.vertexShader = (p.mus ? 'attribute vec4 mA;attribute vec4 mB;attribute vec2 mC;uniform vec4 lR1,lL1,lR2,lL2;uniform float core;varying float vMus;' : '') + (p.at.d ? 'attribute vec3 shut;uniform float blink;' : '') + (p.at.e ? 'attribute vec3 cuoi,noi,nam;uniform float smile,talk,gripR,gripL;' : '') + '\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (p.at.d ? 'transformed+=shut*blink;' : '') + (p.at.e ? 'transformed+=cuoi*smile+noi*talk+nam*mix(gripL,gripR,mC.y);' : '') + (p.mus ? 'vMus=min(1.,mix(dot(mA,lL1)+dot(mB,lL2),dot(mA,lR1)+dot(mB,lR2),mC.y)+mC.x*core);' : ''));
       if (p.mus) s.fragmentShader = 'varying float vMus;uniform vec3 hot;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nfloat mu=smoothstep(.04,.75,vMus);float lum=dot(diffuseColor.rgb,vec3(.3,.6,.1));diffuseColor.rgb=mix(diffuseColor.rgb,hot*(.55+.6*lum),mu*.86);').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=hot*mu*.16;');
     };
-    m.customProgramCacheKey = () => 'nv' + (p.mus || 0) + (p.at.d ? 1 : 0) + (p.at.e ? 1 : 0);
+    m.customProgramCacheKey = () => 'nv' + (skin ? 'd' : '') + (p.mus || 0) + (p.at.d ? 1 : 0) + (p.at.e ? 1 : 0);
     const o = new T.SkinnedMesh(g, m); o.bind(sk, new T.Matrix4()); o.frustumCulled = false; o.castShadow = p.al !== 2 && p.n !== 'mat'; o.receiveShadow = p.n !== 'mi' && p.n !== 'mat'; if (p.al === 2) o.renderOrder = 2; group.add(o);
   }
   // Khung xoay: Y dọc xương về phía thân, X sang bên
@@ -37,6 +39,7 @@ function makeCoach(T, parent, D, onReady) {
   const put = (k, pos, q) => { const b = bones[ID[k]]; O.copy(P(k)).applyQuaternion(q); b.matrixWorld.compose(new V3().subVectors(pos, O), q, S1); return q; };
   const tie = D.tie && D.tail ? new T.Mesh(new T.TorusGeometry(.021, .0095, 10, 20), new T.MeshStandardMaterial({ color: new T.Color(D.tie).convertSRGBToLinear(), roughness: .45 })) : null;
   if (tie) group.add(tie);
+  const lag = { R: { p: new V3(), v: new V3(), t: -9 }, L: { p: new V3(), v: new V3(), t: -9 } };
   const chest0 = new V3(0, .34, 0), YU = new V3(0, 1, 0); let bt = 2, bl = 0;
   return {
     D, group, hide: v => group.visible = !v,
@@ -54,9 +57,19 @@ function makeCoach(T, parent, D, onReady) {
         const a = q.arm[s], sh = v(a.sh), el = v(a.el), ha = v(a.ha), u = sub(el, sh), f = sub(ha, el), h = new V3().crossVectors(u, f), hl = h.length() / (u.length() * f.length()); h.normalize();
         const alt = rest['hin' + s].clone().applyQuaternion(Qc), w = Math.min(1, hl / .25); h.multiplyScalar(w).addScaledVector(alt, 1 - w).normalize();
         const full = frame(u.clone().negate(), h).multiply(rest['ub' + s]), d0 = rest['ud' + s].clone().applyQuaternion(Qc), sw = new T.Quaternion().setFromUnitVectors(d0, u.clone().normalize()).multiply(Qc);
-        const lift = Math.max(0, u.clone().normalize().dot(up) + .25), qk = new T.Quaternion().setFromAxisAngle(v(q.cf), (s === 'R' ? -1 : 1) * .3 * lift).multiply(Qc);
+        const lift = Math.max(0, u.clone().normalize().dot(up) + .25), qk = new T.Quaternion().setFromAxisAngle(v(q.cf), (s === 'R' ? -1 : 1) * (.3 * lift + .018 * Math.sin(now * 1.7))).multiply(Qc);
         put('cla' + s, ch.clone().add(rl(Qc, 'cla' + s, chest0)), qk); const half = put('ua' + s, sh, sw.clone().slerp(full, .45)); put('ub' + s, sh.clone().add(rl(half, 'ub' + s, 'ua' + s)), full);
-        const Qf = put('fa' + s, el, frame(f.clone().negate(), h).multiply(rest['fa' + s])); put('han' + s, ha, a.dir ? new T.Quaternion().setFromUnitVectors(v(a.el).sub(v(a.ha)).negate().normalize(), v(a.dir)).multiply(Qf) : Qf);
+        const Qf = put('fa' + s, el, frame(f.clone().negate(), h).multiply(rest['fa' + s])); let Qh2 = Qf, fist = 0;
+        if (a.dir) Qh2 = new T.Quaternion().setFromUnitVectors(v(a.el).sub(v(a.ha)).negate().normalize(), v(a.dir)).multiply(Qf);
+        else {
+          const m = lag[s], dt = now - m.t, rel = sub(ha, ch); // vận tốc bàn tay so với ngực
+          if (dt > 0 && dt < .25) m.v.lerp(rel.clone().sub(m.p).divideScalar(dt), 1 - Math.exp(-dt * 12)); else if (dt) m.v.set(0, 0, 0);
+          m.p.copy(rel); m.t = now;
+          const axis = new V3().crossVectors(m.v, f.clone().normalize()), sp = axis.length();
+          if (sp > 1e-3) Qh2 = new T.Quaternion().setFromAxisAngle(axis.divideScalar(sp), Math.min(.32, sp * .28)).multiply(Qf);
+          fist = Math.max(0, Math.min(.22, m.v.dot(v(q.cf)) * .25));
+        }
+        this['fist' + s] = fist; put('han' + s, ha, Qh2);
         const l = q.leg[s], hi = v(l.hip), kn = v(l.kn), an = v(l.an), d1 = sub(kn, hi), d2 = sub(an, kn), c = new V3().crossVectors(d2, d1), k = c.length() / (d1.length() * d2.length()), wk = Math.min(1, Math.max(0, (k - .12) / .4)); const lx = pr.clone().multiplyScalar(1 - wk).addScaledVector(c.normalize(), wk).normalize();
         const Qt = put('th' + s, hi, frame(d1.clone().negate(), lx).multiply(rest['th' + s])); put('ti' + s, hi.clone().add(rl(Qt, 'ti' + s, 'th' + s)), Qt);
         const dir = v(l.dir), fup = v(l.fup), fx = new V3().crossVectors(dir, fup); put('sh' + s, kn, frame(d2.clone().negate(), lx.clone().lerp(fx, .35)).multiply(rest['sh' + s]));
@@ -64,7 +77,7 @@ function makeCoach(T, parent, D, onReady) {
       }
       if (tail) for (let i = 0; i < 5; i++) { const a = new V3().fromArray(tail, i * 3), b = new V3().fromArray(tail, i * 3 + 3); put('tl' + i, a, frame(a.clone().sub(b), new V3(1, 0, 0).applyQuaternion(Qh))); }
       else for (let i = 0; i < 5; i++) put('tl' + i, hp.clone().add(rl(Qh, 'tl' + i, 'hea')), Qh);
-      const g = k => lv[k] || 0; for (const [s, A, B] of [['R', U.lR1, U.lR2], ['L', U.lL1, U.lL2]]) { A.value.set(g('quad' + s), g('ham' + s), g('calf' + s), g('glute' + s)); B.value.set(g('abd' + s), g('hip' + s), g('sho' + s), g('chest')); } U.core.value = g('core'); U.gripR.value = q.grip?.R || 0; U.gripL.value = q.grip?.L || 0;
+      const g = k => lv[k] || 0; for (const [s, A, B] of [['R', U.lR1, U.lR2], ['L', U.lL1, U.lL2]]) { A.value.set(g('quad' + s), g('ham' + s), g('calf' + s), g('glute' + s)); B.value.set(g('abd' + s), g('hip' + s), g('sho' + s), g('chest')); } U.core.value = g('core'); U.gripR.value = q.grip?.R || this.fistR || 0; U.gripL.value = q.grip?.L || this.fistL || 0;
       if (now > bt) { const t = (now - bt) / .17; bl = t >= 1 ? 0 : Math.sin(Math.PI * t); if (t >= 1) bt = now + 2 + Math.random() * 3; } U.blink.value = bl;
     }
   };
