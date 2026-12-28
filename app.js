@@ -56,12 +56,15 @@ function phases(p) { const m = new Map(); p.forEach(g => { if (g.phase === 'Chu�
 const planBars = p => { const a = phases(p), mx = Math.max(...a.map(x => x[1])); return `<div class="plan">${a.map(([n, s]) => `<div><span>${n}</span><i style="width:${Math.max(6, s / mx * 100)}%"></i><span>${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}</span></div>`).join('')}</div>`; };
 const weekMin = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return Math.round(S.log.filter(l => l.t >= d.getTime()).reduce((a, l) => a + l.m, 0)); };
 const libBtn = id => `<button data-m="${id}">${mapSVG(S.level)}<b>${MOVES[id].name}</b><span class="soft sm">${sizeOf(id)} nhịp</span></button>`;
+// trước khi tập: mỗi động tác trong buổi tác động vào cơ nào, để làm gì
+const whyList = p => [...new Set(p.flatMap(g => g.beats ? g.beats.map(b => b.id) : []))].filter(id => WORK[id] && id !== 'march' && id !== 'change').map(id => `<details class="why-d"><summary><b>${MOVES[id].name}</b><span class="soft sm">${WORK[id][0].map(m => MUS[m]).join(', ')}</span></summary><p>${musWhy(id)}</p></details>`).join('');
 const VIEWS = {
   home(n) {
     cur = n ?? nextUp(); const s = SESSIONS[cur], p = plans[cur], r = load(RK, null), ok = r && r.s < SESSIONS.length && Date.now() - r.t < 3 * 36e5, wm = weekMin();
     $('#view').innerHTML = `<section class="hero"><div class="stage">${coachPick()}</div><div class="txt"><h1>${s.name}</h1><p>Buổi ${cur + 1}, tuần ${s.week}. ${s.goal}. Khoảng ${minutes(p)} phút.</p><button class="btn" id="start">${ic('play')}Bắt đầu buổi ${cur + 1}</button>${ok ? `<button class="btn" id="resume" style="margin-top:10px;background:#fff!important;color:#2a1238!important">Tập tiếp buổi ${r.s + 1} đang dở</button>` : ''}</div></section>
     <section class="pad two stack"><div class="stack"><h2>Bạn tập ở mức nào?</h2>${levelPick()}<p class="soft sm">Người mới, đau gối hoặc hay chao thì chọn mức sàn. Đây là mức chính thức, cùng nhịp cùng bài.</p></div>
     <div class="stack"><h2>Trong buổi này</h2>${planBars(p)}<p><b>Nhớ một điều:</b> ${s.focus}.</p></div>
+    <div class="stack"><h2>Buổi này tập vào đâu?</h2>${whyList(p)}</div>
     <div class="stack"><h2>${wm} phút trong tuần này</h2><div class="meter"><i style="width:${Math.min(100, wm / 1.5)}%"></i></div><p class="soft sm">Tổ chức Y tế Thế giới khuyên người lớn vận động vừa sức 150 đến 300 phút mỗi tuần. Ba buổi ở đây là phần khởi đầu, đi bộ nhanh thêm vào những ngày còn lại.</p></div></section>`;
     $('#start').onclick = () => precheck(cur, 0); if (ok) $('#resume').onclick = () => precheck(r.s, r.i);
     $$('[data-c]').forEach(b => b.onclick = () => setCoach(b.dataset.c));
@@ -73,15 +76,17 @@ const VIEWS = {
     $$('[data-s]').forEach(b => b.onclick = () => show('home', +b.dataset.s));
   },
   lib() {
-    $('#view').innerHTML = `<section class="pad top stack"><h1>Chín động tác nền</h1><p class="soft">Chạm vào một động tác để xem chậm từng nhịp. <b style="color:var(--R)">P</b> là chân phải, <b style="color:light-dark(#1a57f0,#8fb0ff)">T</b> là chân trái.</p><div class="lib">${LIB.map(libBtn).join('')}</div><h2>Nâng cao</h2><p class="soft">Tập khi các động tác nền đã thuộc, bắt đầu ở mức sàn.</p><div class="lib">${LIB2.map(libBtn).join('')}</div></section>`;
+    $('#view').innerHTML = `<section class="pad top stack"><h1>Chín động tác nền</h1>${window.Cham ? '<button class="btn" data-cham="basic">Quay và chấm động tác của bạn</button>' : ''}<p class="soft">Chạm vào một động tác để xem chậm từng nhịp. <b style="color:var(--R)">P</b> là chân phải, <b style="color:light-dark(#1a57f0,#8fb0ff)">T</b> là chân trái.</p><div class="lib">${LIB.map(libBtn).join('')}</div><h2>Nâng cao</h2><p class="soft">Tập khi các động tác nền đã thuộc, bắt đầu ở mức sàn.</p><div class="lib">${LIB2.map(libBtn).join('')}</div></section>`;
+    $$('[data-cham]').forEach(b => b.onclick = () => Cham.open(b.dataset.cham));
     $$('[data-m]').forEach(b => { const st = Pose.compile({ kind: 'beat', beats: expand([b.dataset.m]).beats }, H()), k = { knee: 1, curl: 1, repeat: 1, over: 2, tap: 0, march: 1, turn: 0, lshape: 0, lunge: 2, straddle: 2 }[b.dataset.m] ?? 1; drawMap($('.map', b), st[k], st[k + 1]); b.onclick = () => show('move', b.dataset.m); });
   },
   move(id) {
     const m = MOVES[id]; let sp = 1, lead = 'R';
     $('#view').innerHTML = `<section class="mv"><div class="stage"><button class="back" aria-label="Quay lại">${ic('back')}</button><div class="mapbox">${mapSVG(S.level).replace('class="map"', 'class="map" data-live')}</div>${musHTML}${REAL[id] ? '<canvas class="real" hidden></canvas><p class="rnote" hidden></p><button class="flip" hidden>Lật hình</button>' : ''}<button class="flip bench-t"></button></div><div class="pad stack"><h1>${m.name}</h1>${REAL[id] ? '<div class="seg" id="who"><button data-w="0" aria-pressed="true">Nhân vật 3D</button><button data-w="1" aria-pressed="false">Người thật</button></div>' : ''}<div class="chips" style="color:var(--ink)"></div>
     <div class="seg" id="spd">${[['Rất chậm', 50], ['Chậm', 80], ['Nhịp thật', 112]].map(([n, b], i) => `<button data-b="${b}" aria-pressed="${i === 1}">${n}</button>`).join('')}</div>
-    <button class="btn alt" id="pp">Tạm dừng</button>
-    <dl><div><dt>Nhóm cơ</dt><dd>Chính: ${WORK[id][0].map(m => MUS[m].toLowerCase()).join(', ')}. Hỗ trợ: ${WORK[id][1].map(m => MUS[m].toLowerCase()).join(', ')}.</dd><button class="btn alt" id="orb" style="margin-top:10px">Xoay quanh để xem cơ</button></div><div><dt>Cách làm</dt><dd>${m.how}</dd></div><div><dt>Nhớ</dt><dd>${m.tip}.</dd></div><div><dt>Lỗi hay gặp</dt><dd>${m.err}</dd></div><div><dt>Bản dễ</dt><dd>${m.easy}</dd></div></dl></div></section>`;
+    <button class="btn alt" id="pp">Tạm dừng</button>${window.Cham && Cham.TESTS[id] ? '<button class="btn" id="cham">Quay và chấm động tác này</button>' : ''}
+    <dl><div><dt>Nhóm cơ</dt><dd>Chính: ${WORK[id][0].map(m => MUS[m].toLowerCase()).join(', ')}. Hỗ trợ: ${WORK[id][1].map(m => MUS[m].toLowerCase()).join(', ')}.</dd><dd>Tác dụng: ${BENEFIT[id]}.</dd><button class="btn alt" id="orb" style="margin-top:10px">Xoay quanh để xem cơ</button></div><div><dt>Cách làm</dt><dd>${m.how}</dd></div><div><dt>Nhớ</dt><dd>${m.tip}.</dd></div><div><dt>Lỗi hay gặp</dt><dd>${m.err}</dd></div><div><dt>Bản dễ</dt><dd>${m.easy}</dd></div></dl></div></section>`;
+    { const c = $('#cham'); c && (c.onclick = () => { Engine.pause(); $('#pp').textContent = 'Chạy tiếp'; Cham.open(id); }); }
     $('.back').onclick = () => show('lib'); mount($('.stage')); bindView(); bindMus();
     { const b = $('.bench-t'), t = () => b.textContent = S.level ? 'Bỏ bục' : 'Hiện bục'; t(); b.onclick = () => { S.level = S.level ? 0 : 1; S.lvSet = true; save(); stage && stage.level(S.level); Engine.height(H()); $('.mapbox .bench').classList.toggle('flat', !S.level); t(); }; }
     let real = null, bpm = 80; const go = b => { bpm = b; demo(real ? rep([id], 4) : pattern(id), b, { force: true }); $('#pp').textContent = 'Tạm dừng'; }; go(80);
@@ -166,7 +171,7 @@ function play(n, from = 0) {
   $('#app').inert = true; P.hidden = false; act = 0; lastT = 0;
   P.innerHTML = `<div class="pt"><div class="bars">${L.map(g => `<i style="flex:${segSecs(g) / tot}"><u></u></i>`).join('')}</div><div class="grow"><b id="ph"></b><span id="rm"></span></div><button class="ib" id="pain1" style="width:auto;padding:0 14px;font-weight:700">Thấy đau</button><button class="ib" id="quit" aria-label="Kết thúc buổi">${ic('x')}</button></div>
   <div class="stage"><div class="mapbox">${mapSVG(S.level).replace('class="map"', 'class="map" data-live')}</div>${musHTML}<div class="cd" hidden aria-hidden="true"></div><canvas class="face" hidden aria-hidden="true"></canvas></div>
-  <div class="dock"><div class="cue"><div class="watch" hidden>Đứng yên xem trước</div><div class="nxt" hidden><em></em><b></b></div></div><div class="big" id="nm"></div><div class="tip" id="tp"></div><div class="chips"></div><div class="blocks" hidden></div><div class="clock" hidden></div>
+  <div class="dock"><div class="cue"><div class="watch" hidden>Đứng yên xem trước</div><div class="nxt" hidden><em></em><b></b></div></div><div class="big" id="nm"></div><div class="tip" id="tp"></div><p class="why" hidden></p><div class="chips"></div><div class="blocks" hidden></div><div class="clock" hidden></div>
   <div class="ctl"><div class="gb" hidden><button id="again">Xem lại</button><button id="gonow">Vào tập ngay</button></div><div class="bpm"><button class="ib" id="slow" aria-label="Chậm lại">${ic('minus')}</button><span id="bpm"></span><button class="ib" id="fast" aria-label="Nhanh hơn">${ic('plus')}</button></div><button class="ib pp" id="pp" aria-label="Tạm dừng">${ic('pause')}</button><button class="ib" id="skip" aria-label="Bỏ qua đoạn này">${ic('next')}</button></div></div>`;
   mount($('.stage', P)); bindView(); bindMus();
   const el = { bars: $$('.bars u', P), ph: $('#ph'), rm: $('#rm'), nm: $('#nm'), tp: $('#tp'), ch: $('.chips', P), ck: $('.clock', P), wt: $('.watch', P), nx: $('.nxt', P), fc: $('.face', P), cd: $('.cd', P), bk: $('.blocks', P), gb: $('.gb', P), bp: $('.bpm', P), mu: $('.mus', P), bpm: $('#bpm') }, txt = (e, t) => { if (e.textContent !== t) e.textContent = t; };
@@ -183,6 +188,7 @@ function play(n, from = 0) {
     el.ch.hidden = hold || !!g.blocks || !!g.ready; el.ck.hidden = !hold || !!g.guide; el.gb.hidden = !g.guide;
     el.bk.hidden = !g.blocks; if (g.blocks) { if (el.bg !== g) { el.bg = g; el.bk.innerHTML = g.blocks.map(b => `<span>${MOVES[b.id].name}${b.n > 1 ? ` <small>${b.n} lần</small>` : ''}</span>`).join(''); } const at = g.blocks.reduce((a, b, j) => f.beat.id === b.id && (f.k >= b.k || !g.blocks.some(x => x.id === b.id && x.k <= f.k)) ? j : a, 0); [...el.bk.children].forEach((c, j) => c.classList.toggle('on', j === at)); }
     const cn = g.ready ? g.count - f.k : g.guide && hold ? Math.ceil(f.left) : 9; el.cd.hidden = !(g.ready && cn <= 4 || g.guide && hold && cn <= 3); if (!el.cd.hidden && el.cn !== cn) { el.cn = cn; el.cd.textContent = cn; el.cd.classList.remove('pop'); void el.cd.offsetWidth; el.cd.classList.add('pop'); } if (el.cd.hidden) el.cn = 0; if (hold) txt(el.ck, String(Math.ceil(f.left))); else if (!el.ch.hidden) chips(el.ch, f);
+    { const w = $('.why', P); w.hidden = !g.why; if (g.why) txt(w, g.why); }
     el.wt.hidden = !g.guide;
     // Huấn luyện viên nhìn mặt người tập khi hướng dẫn, khi đếm ngược và lúc nghỉ
     const talk = !!(window.speechSynthesis && speechSynthesis.speaking) || !!g.guide && f.p < Math.min(g.count - 2, 10), meet = !!(g.guide || g.ready || g.phase === 'Nghỉ'), praise = !hold && !g.guide && !g.ready && g.count - f.k <= 4;

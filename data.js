@@ -105,6 +105,18 @@ const WORK = {
   turn: [['quad', 'glute', 'abd'], ['calf', 'core']], lshape: [['quad', 'glute', 'hip'], ['abd', 'core']], lunge: [['quad', 'glute'], ['ham', 'calf', 'core']], straddle: [['quad', 'glute', 'abd'], ['calf']],
   calf: [['calf'], []], quad: [['quad'], ['hip']], ham: [['ham'], ['calf']], glute: [['glute'], []], chest: [['chest', 'sho'], []]
 };
+// Tác dụng của từng bài, giải thích trước khi tập.
+const BENEFIT = {
+  march: 'làm nóng khớp háng, gối, cổ chân và nâng dần nhịp tim', touch: 'giúp hông vững khi bước ngang và giữ thăng bằng', tap: 'tập giữ thăng bằng trên một chân và làm quen độ cao bục',
+  basic: 'giúp chân và mông khoẻ hơn, leo cầu thang, đứng lên ngồi xuống nhẹ nhàng hơn', vstep: 'giúp chân và mông khoẻ, hông vững khi bước mở rộng', knee: 'tăng sức mông và đùi, tập giữ thăng bằng trên một chân',
+  curl: 'làm khoẻ đùi sau và mông, giúp gối được đỡ tốt hơn', repeat: 'tăng sức bền cho chân trụ, mông và cơ giữ thân', over: 'tập phối hợp, đổi hướng và sức bền chân',
+  turn: 'tập phối hợp và đổi hướng có kiểm soát', lshape: 'tập trí nhớ chuỗi bước, phối hợp và thăng bằng', lunge: 'tăng sức đùi và mông từng bên chân', straddle: 'làm khoẻ mông bên và đùi, tập đặt chân chính xác',
+  calf: 'thả lỏng bắp chân sau khi bước nhiều, cổ chân đỡ căng', quad: 'thả lỏng mặt trước đùi, giảm căng quanh gối', ham: 'thả lỏng đùi sau, lưng dưới đỡ căng', glute: 'thả lỏng mông và hông', chest: 'mở ngực và vai, giúp đứng thẳng người hơn'
+};
+function musWhy(id) {
+  const w = WORK[id]; if (!w) return ''; const n = a => a.map(m => MUS[m].toLowerCase()).join(', ');
+  return `Tác động chính vào ${n(w[0])}${w[1].length ? `, hỗ trợ ${n(w[1])}` : ''}. Tác dụng: ${BENEFIT[id]}.`;
+}
 // Cơ làm việc trong lúc đi tới nhịp b. Khoá = cơ + bên (R, L); cơ thân không có bên.
 function muscles(b, prevUp, pose) {
   if (!b) { const n = (pose || '').replace(/[RL]$/, ''), k = (pose || '').slice(-1), o = {}; if (WORK[n] && n !== 'chest') { WORK[n][0].forEach(m => o[m + k] = 1); WORK[n][1].forEach(m => o[m + k] = .5); } if (n === 'chest') Object.assign(o, { chest: 1, shoR: .8, shoL: .8 }); return o; }
@@ -154,7 +166,8 @@ function withGuides(t) {
   for (const g of t) {
     if (g.stretch) {
       const left = g.pose.endsWith('L');
-      out.push({ ...g, count: left ? 7 : 9, guide: true, say: left ? `Đổi bên. ${g.title}.` : g.say }); out.push({ ...g, say: 'Giữ yên, thở đều.' }); continue;
+      const why = left ? '' : musWhy(g.pose.replace(/[RL]$/, ''));
+      out.push({ ...g, count: left ? 7 : Math.max(9, Math.ceil(speech(`${g.say} ${why}`))), guide: true, why, say: left ? `Đổi bên. ${g.title}.` : `${g.say} ${why}` }); out.push({ ...g, say: 'Giữ yên, thở đều.' }); continue;
     }
     if (g.kind !== 'beat') { out.push(g); prev = null; continue; }
     const same = prev && prev.phase === g.phase && prev.title === g.title;
@@ -163,10 +176,13 @@ function withGuides(t) {
       let ids, tip, say; lead = 'R';
       if (one) { tip = known ? `${m.tip}.` : `${m.how} ${m.tip}.`; say = known ? `${m.name}. ${m.tip}.` : `${m.name}. ${m.how} ${m.tip}.`; ids = [id]; }
       else { const names = bl.map(b => lower(MOVES[b.id].name)); tip = known ? 'Chuỗi này bạn đã tập. Nhìn lại thứ tự rồi vào nhịp.' : 'Nhìn thứ tự các cụm. Huấn luyện viên làm mẫu một lượt.'; say = known ? `${g.title}, như lần trước.` : `${g.title}. ${names.join(', rồi ')}.`; ids = g.combo ? comboIds(g.combo) : bl.flatMap(b => rep([b.id], sizeOf(b.id) === 8 ? 1 : 2)); }
+      // động tác mới: nói rõ tác động vào cơ nào và để làm gì trước khi tập
+      const fresh = [...new Set(bl.map(b => b.id))].filter(i => WORK[i] && !seen.has('mus:' + i) && i !== 'change' && (one || i !== 'march'));
+      const why = one ? (fresh.length ? musWhy(id) : '') : ''; if (why) { say = `${m.name}. ${why} ${known ? '' : m.how + ' '}${m.tip}.`; seen.add('mus:' + id); }
       const bpm = one ? 84 : 100, size = expand(ids).beats.length, need = Math.max(speech(say), known ? 6 : 9) * bpm / 60;
-      const all = expand(one ? rep(ids, Math.ceil(need / size)) : ids), cut = one ? 32 : known ? 16 : 32; let beats = all.beats; lead = all.lead;
+      const all = expand(one ? rep(ids, Math.ceil(need / size)) : ids), cut = one ? why ? 48 : 32 : known ? 16 : 32; let beats = all.beats; lead = all.lead;
       if (beats.length > cut) { lead = beats[cut].lead; beats = beats.slice(0, cut); }
-      out.push({ kind: 'beat', phase: g.phase, title: g.title, beats, count: beats.length, bpm, watch: true, guide: true, blocks: one ? null : bl, arms: g.arms, tip, say });
+      out.push({ kind: 'beat', phase: g.phase, title: g.title, beats, count: beats.length, bpm, watch: true, guide: true, blocks: one ? null : bl, arms: g.arms, tip, say, why });
       bl.forEach(b => seen.add(b.id)); seen.add(g.combo || g.title);
     }
     const first = g.beats[0], w = g.slow || same ? g.say : first.lead === 'L' && MOVES[first.id].sayL || MOVES[first.id].say;
@@ -206,4 +222,4 @@ function buildSession(s) {
 }
 const segSecs = g => g.count * 60 / g.bpm;
 const minutes = t => Math.round(t.reduce((a, g) => a + segSecs(g), 0) / 60);
-if (typeof module !== 'undefined') module.exports = { MOVES, LIB, LIB2, COMBOS, SESSIONS, buildSession, expand, minutes, comboIds, segSecs, muscles, WORK, MUS };
+if (typeof module !== 'undefined') module.exports = { musWhy, BENEFIT, MOVES, LIB, LIB2, COMBOS, SESSIONS, buildSession, expand, minutes, comboIds, segSecs, muscles, WORK, MUS };
