@@ -151,3 +151,63 @@ canvas.face,#player .stage canvas.face{position:absolute;inset:128px auto auto 1
 @media(orientation:portrait) and (max-width:899px){.mv .stage .side button,.mv .stage .flip.bench-t{display:flex;align-items:center;justify-content:center;text-align:center}.mv .stage .flip.bench-t{padding:0 12px}}
 .trk{display:grid;gap:8px;margin-top:6px}.trk .seg button{font-size:14px;padding:8px 2px;min-height:44px}.trk p:empty{display:none}.trk .trkfile{display:flex;align-items:center;justify-content:center;cursor:pointer}.trk .trkfile[hidden]{display:none}
 .set.aobl{position:absolute;z-index:6;right:10px;bottom:64px;background:#fff;color:#2a1238;border-radius:12px;padding:0 12px;min-height:40px;gap:10px;font-weight:700;font-size:14px}.set.aobl[hidden]{display:none}
+
+/* Màn hình rộng (máy tính, máy tính bảng ngang, ti vi): hình tràn hết chiều cao, bảng bên phải chữ lớn, bước chân lớn */
+@media(orientation:landscape) and (min-width:900px) and (min-height:621px){
+#player#player{grid-template:auto minmax(0,1fr)/minmax(0,1fr) clamp(350px,32vw,1240px)}
+#player#player .stage{grid-area:1/1/3/2}
+#player#player .pt{grid-area:1/1;z-index:3;color:#fff;text-shadow:0 1px 4px #000c;background:linear-gradient(#000b,#0000);padding:calc(20px + env(safe-area-inset-top,0px)) 16px 8px 20px}
+#player#player .pt b{font-size:20px}#player#player .pt .grow span{font-size:16px}
+#player#player .pt .ib{background:#ffffff26;color:#fff}
+#player#player .bars{right:auto;width:calc(100% - clamp(350px,32vw,1240px))}
+#player#player .bars i{background:#ffffff40}#player#player .bars u{background:#ffcf2e}
+#player#player .dock{grid-area:1/2/3/3;border-radius:0;display:flex;flex-direction:column;justify-content:center;min-height:0;overflow:hidden;gap:min(1.8vh,18px);padding:min(3.5vh,40px) clamp(18px,2.2vw,44px)}
+#player#player .dock>*{flex:none}
+#player#player .dock .big{font-size:clamp(34px,min(3.5vw,7vh),150px)}
+#player#player .dock .tip{font-size:clamp(17px,min(1.35vw,2.8vh),56px);line-height:1.4}
+#player#player .dock .why{font-size:clamp(14px,min(1.05vw,2.1vh),42px);padding:10px 14px}
+#player#player .dock .watch{font-size:clamp(16px,1.2vw,46px)}#player#player .dock .nxt{font-size:clamp(18px,1.5vw,58px)}#player#player .dock .nxt em{font-size:1.7em}
+#player#player .dock .cue{min-height:34px}
+#player#player .dock .feet{flex:1 1 0;flex-direction:column;align-items:center;justify-content:center;min-height:0;gap:min(1.8vh,16px)}
+#player#player .feet .mapbox{flex:1 1 0;min-height:0;width:auto;max-width:100%;max-height:min(60vh,1100px);aspect-ratio:120/140;padding:10px;border-radius:24px;align-self:center}
+#player#player .feet .mapbox[hidden]{display:none}
+#player#player .feet .mapbox .map{width:100%;height:100%}
+#player#player .feet .chips{flex:none;align-self:stretch;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#player#player .feet .chips[hidden]{display:none}
+#player#player .feet .chips div{padding:min(1.2vh,12px) 4px;font-size:clamp(14px,1vw,40px)}#player#player .feet .chips b{font-size:1.25em}
+#player#player .dock .clock{font-size:clamp(120px,min(14vw,30vh),600px);text-align:center}
+#player#player .dock .blocks span{font-size:clamp(14px,1.05vw,40px)}
+#player#player .dock .gb button{min-height:clamp(56px,8vh,150px);font-size:clamp(16px,1.2vw,46px)}
+#player#player .stage .mus{top:calc(var(--hd,0px) + 8px)}
+#player#player .stage .rail{top:var(--hd,0px);right:14px;bottom:14px;gap:10px}
+#player#player .rail .ib{width:clamp(48px,7vh,64px);height:clamp(48px,7vh,64px)}
+#player#player .rail .pp{width:clamp(60px,9vh,80px);height:clamp(60px,9vh,80px);border-radius:24px}
+#player#player .rail svg.i{width:28px;height:28px}
+#player#player .stage .side{left:16px;bottom:14px;gap:10px}
+#player#player .stage .side button{min-height:52px;font-size:16px;padding:0 18px}
+}
+.fsb{display:none}
+@media(min-width:900px){header .fsb{display:block;pointer-events:auto;margin-left:auto;background:#2a1238e6;color:#fff;border-radius:14px;padding:0 16px;font:700 15px 'Be Vietnam Pro',system-ui,sans-serif;text-shadow:none}
+#player .fsb{display:grid;width:auto;padding:0 14px;font-weight:700}}
+/* Tivi: chữ và nút trên hình to theo màn hình */
+@media(min-width:1700px) and (min-height:900px){
+#player#player .pt b{font-size:1.25vw}#player#player .pt .grow span{font-size:1vw}
+#player#player .pt .ib{height:2.8vw;min-width:2.8vw;font-size:.95vw}
+#player#player .stage .mus span{font-size:.95vw;padding:.3vw .7vw}
+#player#player .stage .side button{min-height:3.2vw;font-size:1vw;padding:0 1.2vw}
+#player#player .rail .ib{width:3.6vw;height:3.6vw}#player#player .rail .pp{width:4.6vw;height:4.6vw}
+#player#player .rail .bpm span{font-size:.9vw}#player#player .rail .bpm small{font-size:.7vw}#player#player .rail svg.i{width:1.6vw;height:1.6vw}
+}
+/* Các trang khác trên máy tính và tivi: trải hết bề ngang */
+@media(min-width:1200px) and (min-height:621px){
+#app{max-width:none}header{max-width:none;left:2.5vw;right:2.5vw}
+.hero{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}.hero .stage{height:calc(100vh - 76px)}.hero .txt{padding:0 3vw}
+.mv{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}.mv .stage,.mv .stage.isreal{height:calc(100vh - 76px)}
+.pad{padding-left:4vw;padding-right:4vw}.lib{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+}
+@media(min-width:1600px) and (min-height:800px){.pad,.hero .txt,nav,header,#sheet>div,#toast{zoom:1.25}.hero .stage,.mv .stage,.mv .stage.isreal{height:calc(100vh - 96px)}}
+@media(min-width:2400px) and (min-height:1200px){.pad,.hero .txt,nav,header,#sheet>div,#toast{zoom:1.7}.hero .stage,.mv .stage,.mv .stage.isreal{height:calc(100vh - 130px)}}
+@media(min-width:3400px) and (min-height:1700px){.pad,.hero .txt,nav,header,#sheet>div,#toast{zoom:2.4}.hero .stage,.mv .stage,.mv .stage.isreal{height:calc(100vh - 184px)}}
+
+.volbtn{background:#ffffff80;border-radius:14px;padding:0 14px;font-weight:700;font-size:14px;color:var(--plum)}.volbtn[aria-expanded=true]{background:var(--plum);color:#fff}
+.volpan{position:absolute;left:50%;transform:translateX(-50%);top:30%;width:min(300px,calc(100% - 24px));background:#fff;color:#2a1238;border-radius:16px;padding:14px 16px;display:grid;gap:8px;z-index:5;box-shadow:0 8px 24px #0006}.volpan[hidden]{display:none}.volpan input{width:100%}.vl{font-weight:700}

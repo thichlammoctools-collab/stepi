@@ -70,9 +70,12 @@ const STRETCH = [
   ['quadL', 'Giãn đùi trước trái', 'Tay giữ cổ chân sau mông, hai gối gần nhau. Vịn tường nếu cần.'],
   ['hamR', 'Giãn đùi sau phải', 'Duỗi chân phải ra trước, gập từ hông, lưng dài.'],
   ['hamL', 'Giãn đùi sau trái', 'Duỗi chân trái ra trước, gập từ hông, lưng dài.'],
+  ['fold', 'Cúi gập người', 'Gối hơi chùng, thả đầu và tay xuống. Đứng lên thật chậm.'],
   ['gluteR', 'Giãn mông phải', 'Ôm gối phải lên gần ngực. Vịn tường nếu thấy chao.'],
   ['gluteL', 'Giãn mông trái', 'Ôm gối trái lên gần ngực. Vịn tường nếu thấy chao.'],
-  ['chest', 'Mở ngực và vai', 'Đan tay sau lưng, mở ngực, thở ra thật chậm.']
+  ['chest', 'Mở ngực và vai', 'Đan tay sau lưng, mở ngực, thở ra thật chậm.'],
+  ['sideR', 'Giãn lườn phải', 'Tay phải vươn qua đầu, nghiêng người sang trái, hông giữ yên.'],
+  ['sideL', 'Giãn lườn trái', 'Tay trái vươn qua đầu, nghiêng người sang phải, hông giữ yên.']
 ];
 
 // Mỗi tuần chỉ tăng một thứ: tuần 1 làm quen, tuần 2 tăng nhịp, tuần 3 thêm hướng đi, tuần 4 nối chuỗi rồi thêm tay.
@@ -103,7 +106,7 @@ const WORK = {
   basic: [['quad', 'glute'], ['calf', 'ham']], vstep: [['quad', 'glute', 'abd'], ['calf']], knee: [['quad', 'glute', 'hip'], ['core']],
   curl: [['quad', 'glute', 'ham'], ['calf']], repeat: [['quad', 'glute', 'hip'], ['core']], over: [['quad', 'glute', 'abd'], ['calf']],
   turn: [['quad', 'glute', 'abd'], ['calf', 'core']], lshape: [['quad', 'glute', 'hip'], ['abd', 'core']], lunge: [['quad', 'glute'], ['ham', 'calf', 'core']], straddle: [['quad', 'glute', 'abd'], ['calf']],
-  calf: [['calf'], []], quad: [['quad'], ['hip']], ham: [['ham'], ['calf']], glute: [['glute'], []], chest: [['chest', 'sho'], []]
+  calf: [['calf'], []], quad: [['quad'], ['hip']], ham: [['ham'], ['calf']], glute: [['glute'], []], chest: [['chest', 'sho'], []], fold: [['ham'], ['calf']], side: [['core'], []]
 };
 // Tác dụng của từng bài, giải thích trước khi tập.
 const BENEFIT = {
@@ -111,7 +114,7 @@ const BENEFIT = {
   basic: 'giúp chân và mông khoẻ hơn, leo cầu thang, đứng lên ngồi xuống nhẹ nhàng hơn', vstep: 'giúp chân và mông khoẻ, hông vững khi bước mở rộng', knee: 'tăng sức mông và đùi, tập giữ thăng bằng trên một chân',
   curl: 'làm khoẻ đùi sau và mông, giúp gối được đỡ tốt hơn', repeat: 'tăng sức bền cho chân trụ, mông và cơ giữ thân', over: 'tập phối hợp, đổi hướng và sức bền chân',
   turn: 'tập phối hợp và đổi hướng có kiểm soát', lshape: 'tập trí nhớ chuỗi bước, phối hợp và thăng bằng', lunge: 'tăng sức đùi và mông từng bên chân', straddle: 'làm khoẻ mông bên và đùi, tập đặt chân chính xác',
-  calf: 'thả lỏng bắp chân sau khi bước nhiều, cổ chân đỡ căng', quad: 'thả lỏng mặt trước đùi, giảm căng quanh gối', ham: 'thả lỏng đùi sau, lưng dưới đỡ căng', glute: 'thả lỏng mông và hông', chest: 'mở ngực và vai, giúp đứng thẳng người hơn'
+  calf: 'thả lỏng bắp chân sau khi bước nhiều, cổ chân đỡ căng', quad: 'thả lỏng mặt trước đùi, giảm căng quanh gối', ham: 'thả lỏng đùi sau, lưng dưới đỡ căng', glute: 'thả lỏng mông và hông', chest: 'mở ngực và vai, giúp đứng thẳng người hơn', fold: 'thả lỏng đùi sau và lưng', side: 'thả lỏng lườn và vai'
 };
 function musWhy(id) {
   const w = WORK[id]; if (!w) return ''; const n = a => a.map(m => MUS[m].toLowerCase()).join(', ');
@@ -119,7 +122,7 @@ function musWhy(id) {
 }
 // Cơ làm việc trong lúc đi tới nhịp b. Khoá = cơ + bên (R, L); cơ thân không có bên.
 function muscles(b, prevUp, pose) {
-  if (!b) { const n = (pose || '').replace(/[RL]$/, ''), k = (pose || '').slice(-1), o = {}; if (WORK[n] && n !== 'chest') { WORK[n][0].forEach(m => o[m + k] = 1); WORK[n][1].forEach(m => o[m + k] = .5); } if (n === 'chest') Object.assign(o, { chest: 1, shoR: .8, shoL: .8 }); return o; }
+  if (!b) { const n = (pose || '').replace(/[RL]$/, ''), k = (pose || '').slice(-1), o = {}; if (WORK[n] && n !== 'chest') { WORK[n][0].forEach(m => o[m + k] = 1); WORK[n][1].forEach(m => o[m + k] = .5); } if (n === 'chest') Object.assign(o, { chest: 1, shoR: .8, shoL: .8 }); if (n === 'fold') Object.assign(o, { hamR: 1, hamL: 1, calfR: .5, calfL: .5 }); if (n === 'side') Object.assign(o, { core: 1 }); return o; }
   const f = b.f, s = f === 'R' ? 'L' : 'R', o = {}, w = b.lab, step = ['basic', 'vstep', 'knee', 'curl', 'repeat', 'over', 'turn', 'lunge', 'straddle'].includes(b.id) || b.id === 'lshape' && b.i > 3;
   if (b.k === 'k') Object.assign(o, { ['hip' + f]: 1, ['quad' + s]: .8, ['glute' + s]: .9, core: .7 });
   else if (b.k === 'c') Object.assign(o, { ['ham' + f]: 1, ['quad' + s]: .8, ['glute' + s]: .8, ['calf' + s]: .5 });

@@ -28,11 +28,11 @@ function makeCoach(T, parent, D, onReady) {
   const group = new T.Group(); group.visible = false; parent.add(group); // hiện khi ảnh đã tải đủ
   const sk = new T.Skeleton(bones, N.map(p => new T.Matrix4())); // ma trận xương đã gồm cả phép đưa về gốc
   for (const p of D.parts) {
-    const g = new T.BufferGeometry(), a = k => { const [ty, w, o] = p.at[k]; return new TY[ty](raw, o, (k === 'i' ? p.nt : p.nv) * w); };
+    const g = new T.BufferGeometry(), a = k => { const [ty, w, o] = p.at[k]; return new TY[ty](raw, o, (k === 'i' ? p.nt : k === 'o' ? p.nto : p.nv) * w); };
     const f = (k, s) => { const x = a(k), y = new Float32Array(x.length); for (let i = 0; i < x.length; i++) y[i] = x[i] * s; return new T.BufferAttribute(y, 3); };
     g.setAttribute('position', f('p', 1.3 / 32767)); g.setAttribute('normal', f('n', 1 / 127)); g.setAttribute('uv', new T.BufferAttribute(a('u'), 2, true)); g.setAttribute('skinIndex', new T.BufferAttribute(a('j'), 4)); g.setAttribute('skinWeight', new T.BufferAttribute(a('w'), 4, true));
     if (p.mus) { g.setAttribute('mA', new T.BufferAttribute(a('a'), 4, true)); g.setAttribute('mB', new T.BufferAttribute(a('b'), 4, true)); g.setAttribute('mC', new T.BufferAttribute(a('c'), 2, true)); g.setAttribute('mD', new T.BufferAttribute(a('bp'), 2, true)); }
-    if (p.at.d) { g.setAttribute('shut', f('d', .05 / 32767)); if (p.at.e) { g.setAttribute('cuoi', f('e', .05 / 32767)); g.setAttribute('noi', f('f', .05 / 32767)); g.setAttribute('nam', f('g', .05 / 32767)); } } g.setIndex(new T.BufferAttribute(a('i'), 1));
+    if (p.at.d) { g.setAttribute('shut', f('d', .05 / 32767)); if (p.at.e) { g.setAttribute('cuoi', f('e', .05 / 32767)); g.setAttribute('noi', f('f', .05 / 32767)); g.setAttribute('nam', f('g', .05 / 32767)); } } const du = new T.BufferAttribute(a('i'), 1), duoiAo = p.at.o && new T.BufferAttribute(a('o'), 1); g.setIndex(du); // duoiAo: bỏ phần da nằm dưới áo ba lỗ
     if (p.at.h) HANDS.push(banTay(g, a('h'), a('k'), a('c')));
     const m = new T.MeshStandardMaterial({ map: tex(p.t), roughness: p.r, side: p.ds ? T.DoubleSide : T.FrontSide }); if (p.b) m.normalMap = tex(p.b, false);
     const skin = p.n === 'da'; if (skin) { m.color.setRGB(.86, .77, .73); m.roughness = .5; }
@@ -52,13 +52,13 @@ function makeCoach(T, parent, D, onReady) {
     tm.onBeforeCompile = m.onBeforeCompile; tm.customProgramCacheKey = () => 'toon' + m.customProgramCacheKey();
     let line = null;
     if (['da', 'ao', 'quan', 'toc', 'giayP', 'giayT'].includes(p.n)) {
-      const lm = new T.MeshBasicMaterial({ color: 0x14110d, side: T.BackSide }), day = p.n === 'da' || p.n === 'toc' ? '.0028' : '.004';
+      const lm = new T.MeshBasicMaterial({ color: p.n === 'toc' && D.ten === 'nam' ? 0x040405 : 0x14110d, side: T.BackSide }), day = p.n === 'toc' && D.ten === 'nam' ? '.0007' : p.n === 'da' || p.n === 'toc' ? '.0028' : '.004';
       lm.onBeforeCompile = s => { if (p.at.e) Object.assign(s.uniforms, U); s.vertexShader = (p.at.e ? 'attribute vec3 cuoi,noi,nam;attribute vec2 mC;uniform float smile,talk,gripR,gripL;' + '\n' : '') + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (p.at.e ? 'transformed+=cuoi*smile+noi*talk+nam*mix(gripL,gripR,mC.y);' : '') + 'transformed+=normalize(normal)*' + day + (p.n === 'da' ? '*(1.-step(' + (D.N[D.bones.indexOf('hea')][1] - .115).toFixed(3) + ',position.y))' : '') + ';'); };
       lm.customProgramCacheKey = () => 'vien' + p.n;
       line = new T.SkinnedMesh(g, lm); line.bind(sk, new T.Matrix4()); line.frustumCulled = false; line.visible = false; group.add(line);
     }
     const mac = () => !p.opt || !!window.AOBALO; // ao tuy chon: chi hien khi nguoi dung bat
-    (window.KIEU ||= []).push(h => { o.material = h ? tm : m; o.visible = mac(); if (line) line.visible = h && mac(); }); KIEU[KIEU.length - 1](window.HOATHINH !== false);
+    (window.KIEU ||= []).push(h => { o.material = h ? tm : m; o.visible = mac(); if (duoiAo) g.setIndex(window.AOBALO ? duoiAo : du); if (line) line.visible = h && mac(); }); KIEU[KIEU.length - 1](window.HOATHINH !== false);
   }
   // Khung xoay: Y dọc xương về phía thân, X sang bên
   const m4 = new T.Matrix4(), v = p => new V3(p.x, p.y, -p.z), sub = (a, b) => new V3().subVectors(a, b), X_ = new V3(), Z_ = new V3(), S1 = new V3(1, 1, 1);
@@ -99,7 +99,9 @@ function makeCoach(T, parent, D, onReady) {
         const lift = Math.max(0, u.clone().normalize().dot(up) + .25), qk = new T.Quaternion().setFromAxisAngle(v(q.cf), (s === 'R' ? -1 : 1) * (.3 * lift + .018 * Math.sin(now * 1.7))).multiply(Qc);
         put('cla' + s, ch.clone().add(rl(Qc, 'cla' + s, chest0)), qk); const half = put('ua' + s, sh, sw.clone().slerp(full, .45)); put('ub' + s, sh.clone().add(rl(half, 'ub' + s, 'ua' + s)), full);
         const Qf = put('fa' + s, el, frame(f.clone().negate(), h).multiply(rest['fa' + s])); let Qh2 = Qf, fist = 0;
-        if (a.dir) Qh2 = new T.Quaternion().setFromUnitVectors(v(a.el).sub(v(a.ha)).negate().normalize(), v(a.dir)).multiply(Qf);
+        if (a.dir) { const fn = f.clone().normalize(); Qh2 = new T.Quaternion().setFromUnitVectors(fn, v(a.dir)).multiply(Qf);
+          if (a.roll) { put('fa' + s, el, new T.Quaternion().setFromAxisAngle(fn, a.roll * .45).multiply(Qf)); Qh2 = new T.Quaternion().setFromAxisAngle(v(a.dir), a.roll).multiply(Qh2); } } // xoay cổ tay cho lòng bàn tay ôm đúng phía
+       
         else {
           const m = lag[s], dt = now - m.t, rel = sub(ha, ch); // vận tốc bàn tay so với ngực
           if (dt > 0 && dt < .25) m.v.lerp(rel.clone().sub(m.p).divideScalar(dt), 1 - Math.exp(-dt * 12)); else if (dt) m.v.set(0, 0, 0);

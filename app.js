@@ -2,10 +2,10 @@
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const KEY = 'stepi.v1', RK = 'stepi.tiep', calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
-let S = Object.assign({ log: [], level: 1, music: .7, voice: true, mul: 1, mus: true, hh: true, tay: null, coach: 'nu', track: 'remix', ao: false }, load(KEY, {}));
+let S = Object.assign({ log: [], level: 1, music: .7, vvol: 1, voice: true, mul: 1, mus: true, hh: true, tay: null, coach: 'nu', track: 'remix', ao: false }, load(KEY, {}));
 window.HOATHINH = S.hh !== false; Pose.tay(S.tay);
 if (!S.lvSet) S.level = 1; // bục hiện sẵn cho tới khi người tập tự chọn mức sàn
-window.AOBALO = S.ao; Sound.set.track = S.track; Sound.set.music = S.music; Sound.set.voice = S.voice; Voice.who = () => S.coach;
+window.AOBALO = S.ao; Sound.set.track = S.track; if (S.track === 'remix') Sound.loadKem(); Sound.set.music = S.music; Sound.set.vvol = S.vvol; Sound.set.voice = S.voice; Voice.who = () => S.coach;
 let cloud = null, tab = 'home', cur = 0;
 function save(up = true) { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} if (up && cloud) cloud(); }
 const ICON = { home: '<path d="M4 18h16M6 18v-5h12v5M12 9V4M9 6l3-3 3 3"/>', path: '<path d="M5 20h4v-5h5v-5h5V5"/>', lib: '<path d="M8 3c3 0 3 4 2 7s-4 3-4 0 0-7 2-7zM6 15h4v2a2 2 0 0 1-4 0zM16 7c-3 0-3 4-2 7s4 3 4 0 0-7-2-7zM14 19h4a2 2 0 0 1-4 0z"/>', care: '<path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-3 4.500 4.500 0 0 1 8 3c0 6-8 11-8 11z"/>',
@@ -20,9 +20,18 @@ const esc = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'
 /* Bản đồ bàn chân nhìn từ trên xuống */
 const FOOT = 'M0-13C6-13 8-8 7-2C6.500 2 5.500 4 5.500 8C5.500 13-5.500 13-5.500 8C-5.500 4-6.500 2-7-2C-8-8-6-13 0-13Z';
 const foot = (k, cls = '') => `<g class="${cls}${k}"><path d="${FOOT}" ${cls ? `class="gh" stroke="var(--${k})"` : `fill="var(--${k})"`}/>${cls ? '' : `<text y="4">${k === 'R' ? 'P' : 'T'}</text>`}</g>`;
-const mapSVG = lv => `<svg class="map" viewBox="-60 -62 120 124" aria-hidden="true"><rect class="bench ${lv ? '' : 'flat'}" x="-54" y="-20" width="108" height="40" rx="7"/><rect class="mat" x="-41" y="-20" width="82" height="36" rx="2"/>${foot('L', 'g')}${foot('R', 'g')}${foot('L')}${foot('R')}</svg>`;
+const mapSVG = lv => `<svg class="map" viewBox="-60 -68 120 140" aria-hidden="true"><rect class="bench ${lv ? '' : 'flat'}" x="-54" y="-20" width="108" height="40" rx="7"/><rect class="mat" x="-41" y="-20" width="82" height="36" rx="2"/>${foot('L', 'g')}${foot('R', 'g')}${foot('L')}${foot('R')}</svg>`;
 const put = (el, f) => el && el.setAttribute('transform', `translate(${(f.x * 100).toFixed(1)} ${(-f.z * 100).toFixed(1)}) rotate(${(f.yaw * 57.3).toFixed(0)}) scale(${(1.35 + Math.min(.5, f.y) * .5).toFixed(2)})`);
 function drawMap(svg, pose, b) { put($('.R', svg), pose.R); put($('.L', svg), pose.L); for (const k of ['R', 'L']) { const g = $('.g' + k, svg), on = b && b.move === k && !b.still; g.style.display = on ? '' : 'none'; if (on) put(g, { ...b[k], y: 0 }); } }
+
+/* Toàn màn hình cho máy tính và tivi: ẩn thanh trình duyệt */
+const FS = !!document.documentElement.requestFullscreen && document.fullscreenEnabled;
+const fsText = () => $$('.fsb').forEach(b => b.textContent = document.fullscreenElement ? 'Thu nhỏ' : 'Toàn màn hình');
+if (FS) {
+  $('#app header').insertAdjacentHTML('beforeend', '<button class="fsb" type="button">Toàn màn hình</button>');
+  addEventListener('click', e => { if (e.target.closest('.fsb')) (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}); });
+  document.addEventListener('fullscreenchange', fsText);
+}
 
 /* Vòng vẽ */
 let host = null, onFrame = null, live = null;
@@ -114,11 +123,11 @@ const VIEWS = {
     <div class="stack"><h2>Năm điểm kỹ thuật</h2><ol class="txtl"><li>Đặt trọn bàn chân giữa bục, gót không treo ngoài mép.</li><li>Đứng gần bục, bước xuống sát bục, tiếp đất nhẹ.</li><li>Thân thẳng, mắt nhìn trước, tay đánh tự nhiên.</li><li>Không nhảy lùi xa. Xuống hẳn rồi mới xoay.</li><li>Mệt hoặc rối thì bỏ bục, tập trên sàn cùng nhịp.</li></ol></div>
     <div class="stack"><h2>Tập tới mức nào là vừa?</h2><p>Bạn thở nhanh hơn nhưng vẫn nói được câu 5 đến 7 chữ. Chỉ nói được vài chữ thì giảm nhịp hoặc bỏ bục.</p><p>Đau cơ nhẹ hôm sau là bình thường. Đau khớp từ 4 trên 10, hoặc kéo dài sang hôm sau, nghĩa là buổi tới cần giảm một mức.</p></div>
     <div class="stack"><h2>Hỏi bác sĩ trước khi tập nếu</h2><p>Bạn đang mang thai, có bệnh tim mạch, huyết áp chưa kiểm soát, mới phẫu thuật, hoặc đau khớp kéo dài. Ứng dụng này không chẩn đoán và không thay thế điều trị.</p></div>
-    <div class="stack"><h2>Âm thanh</h2><label class="set" for="voice"><span>Giọng nhắc động tác</span><input type="checkbox" id="voice" ${S.voice ? 'checked' : ''}></label><label for="vol">Nhạc</label><input type="range" id="vol" min="0" max="1" step="0.05" value="${S.music}">${trackPick()}<button class="btn alt" id="test">Nghe thử giọng nhắc</button><p class="soft sm" id="vmsg"></p></div>
+    <div class="stack"><h2>Âm thanh</h2><label class="set" for="voice"><span>Giọng nhắc động tác</span><input type="checkbox" id="voice" ${S.voice ? 'checked' : ''}></label>${volSliders()}${trackPick()}<button class="btn alt" id="test">Nghe thử giọng nhắc</button><p class="soft sm" id="vmsg"></p></div>
     <div class="stack"><h2>Hình ảnh</h2><label class="set" for="ao2"><span>Thầy mặc áo ba lỗ</span><input type="checkbox" id="ao2" onchange="setAo(this.checked)" ${S.ao ? 'checked' : ''}></label><label class="set" for="hh"><span>Nhân vật kiểu hoạt hình</span><input type="checkbox" id="hh" ${S.hh !== false ? 'checked' : ''}></label></div>
     <div><h2>Xem thêm</h2>${[['TLUpDPrCAhc', '16 phút tập cơ bản tại nhà cho người mới', 'Hiếu Đình, tiếng Việt'], ['ZvL_axv8tjU', '20 phút step cho người mới', 'Mzi Mnyazi, tiếng Anh'], ['JBHaxyHtUS4', 'Lớp nhẹ 31 phút, nhịp 118', 'Paul Eugene, tiếng Anh'], ['SVxmBAUIQ_w', 'Vì sao đau mặt trước gối?', 'BS Nguyễn Trọng Thuỷ, tiếng Việt']].map(([v, n, c]) => `<a class="vid" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=${v}"><span class="grow"><b>${n}</b><span class="soft sm">${c}</span></span>${ic('out')}</a>`).join('')}<p class="soft sm" style="margin-top:12px">Video thuộc về kênh đăng, mở trên YouTube.</p></div>
     <p class="soft sm" style="grid-column:1/-1">Bài tập tổng hợp từ kỹ thuật step phổ thông. Đây không phải giáo trình StepHi và không cấp chứng nhận. Hai người hướng dẫn là nhân vật 3D hư cấu, dựng từ hình người mẫu MakeHuman (giấy phép CC0).</p></section>`;
-    $('#voice').onchange = e => { S.voice = Sound.set.voice = e.target.checked; save(); }; $('#vol').oninput = e => { S.music = +e.target.value; Sound.vol(S.music); save(false); }; $('#vol').onchange = () => save();
+    $('#voice').onchange = e => { S.voice = Sound.set.voice = e.target.checked; save(); }; bindVol($('#app'));
     bindTrack($('#view'));
     $('#hh').onchange = e => { S.hh = window.HOATHINH = e.target.checked; save(); (window.KIEU || []).forEach(f => f(S.hh)); };
     $('#test').onclick = () => { if (Voice.has) { const v = Sound.set.voice; Sound.set.voice = true; Voice.say('Bước cơ bản, chân phải dẫn. Đặt trọn bàn chân.'); Sound.set.voice = v; $('#vmsg').textContent = 'Không nghe thấy thì tăng âm lượng và tắt chế độ im lặng.'; } else $('#vmsg').textContent = 'Trình duyệt này chưa có giọng tiếng Việt. Hãy mở bằng Safari hoặc Chrome. Khi tập vẫn có tiếng bíp và chữ báo trước lúc đổi động tác.'; };
@@ -127,19 +136,23 @@ const VIEWS = {
 /* Chọn nhạc: remix, nhẹ, hoặc bài có sẵn trong máy (chỉ lưu trên máy này) */
 const songDB = () => new Promise((ok, no) => { const r = indexedDB.open('stepi-nhac', 1); r.onupgradeneeded = () => r.result.createObjectStore('bai'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 const songPut = async v => { const db = await songDB(); db.transaction('bai', 'readwrite').objectStore('bai').put(v, 'toi'); };
-(async () => { try { const db = await songDB(), r = db.transaction('bai').objectStore('bai').get('toi'); r.onsuccess = () => { const v = r.result; if (v && !Sound.song.el) Sound.useSong(v.blob, v.name, v.bpm); }; } catch (e) {} })();
-const TRACKS = [['remix', 'Remix sôi động'], ['nhe', 'Nhẹ nhàng'], ['rieng', 'Bài của bạn']];
+(async () => { try { const db = await songDB(), r = db.transaction('bai').objectStore('bai').get('toi'); r.onsuccess = () => { const v = r.result; if (v && !Sound.song.el) v.beats ? Sound.useSong(v.blob, v.name, v) : Sound.tempo(v.blob).then(i => { Sound.useSong(v.blob, v.name, i); songPut({ ...v, ...i }).catch(() => {}); }).catch(() => {}); }; } catch (e) {} })();
+const volSliders = () => [['vol', 'Âm lượng nhạc', S.music, 1], ['vvol', 'Âm lượng hướng dẫn', S.vvol, 1.5]].map(([id, n, v, max]) => `<label class="vl" for="${id}">${n} <b>${Math.round(v * 100)}%</b></label><input type="range" id="${id}" min="0" max="${max}" step="0.05" value="${v}">`).join('');
+function bindVol(el) {
+  for (const id of ['vol', 'vvol']) { const r = $('#' + id, el); r.oninput = () => { const v = +r.value; $(`label[for=${id}] b`, el).textContent = Math.round(v * 100) + '%'; if (id === 'vol') { S.music = v; Sound.vol(v); Sound.run(!Engine.paused); } else { S.vvol = v; Voice.volume(v); } save(false); }; r.onchange = () => { save(); if (id === 'vvol' && Engine.paused) Voice.say('Tốt lắm.'); }; }
+}
+const TRACKS = [['remix', 'Sôi động'], ['nhe', 'Nhẹ nhàng'], ['rieng', 'Bài của bạn']];
 const trackPick = () => `<div class="trk"><div class="seg" role="group" aria-label="Loại nhạc">${TRACKS.map(([k, n]) => `<button data-trk="${k}" aria-pressed="${S.track === k}">${n}</button>`).join('')}</div><p class="soft sm trkname"></p><label class="btn alt trkfile">Chọn bài trong máy<input type="file" accept="audio/*" hidden></label></div>`;
 function bindTrack(root) {
   const el = $('.trk', root), file = $('input', el), r = () => {
     $$('[data-trk]', el).forEach(b => b.setAttribute('aria-pressed', b.dataset.trk === S.track));
     $('.trkfile', el).hidden = S.track !== 'rieng';
-    $('.trkname', el).textContent = S.track !== 'rieng' ? '' : Sound.song.el ? `${Sound.song.name}, khoảng ${Math.round(Sound.song.bpm)} nhịp/phút. Bài được tăng giảm tốc độ cho gần nhịp tập.` : 'Chưa có bài. Chọn một bài nhạc đã tải về máy.';
+    $('.trkname', el).textContent = S.track === 'remix' ? 'Bài Find The Pace, 110 nhịp/phút. Bước chân bám theo phách của bài.' : S.track !== 'rieng' ? '' : Sound.song.el ? `${Sound.song.name}, khoảng ${Math.round(Sound.song.bpm)} nhịp/phút. Bước chân bám theo phách của bài.` : 'Chưa có bài. Chọn một bài nhạc đã tải về máy.';
   };
-  $$('[data-trk]', el).forEach(b => b.onclick = () => { S.track = Sound.set.track = b.dataset.trk; save(); r(); });
+  $$('[data-trk]', el).forEach(b => b.onclick = () => { S.track = Sound.set.track = b.dataset.trk; if (S.track === 'remix') Sound.loadKem(); save(); r(); });
   file.onchange = async () => {
     const f = file.files[0]; if (!f) return; $('.trkname', el).textContent = 'Đang đo nhịp bài hát';
-    try { const bpm = await Sound.tempo(f), name = f.name.replace(/\.[^.]+$/, ''); Sound.useSong(f, name, bpm); r(); songPut({ blob: f, name, bpm }).catch(() => {}); }
+    try { const info = await Sound.tempo(f, p => { $('.trkname', el).textContent = `Đang đo nhịp bài hát ${Math.round(p * 100)}%`; }), name = f.name.replace(/\.[^.]+$/, ''); Sound.useSong(f, name, info); r(); songPut({ blob: f, name, ...info }).catch(() => {}); }
     catch (e) { $('.trkname', el).textContent = 'Không đọc được tệp này. Hãy chọn tệp mp3 hoặc m4a.'; }
   };
   r();
@@ -153,8 +166,8 @@ function musLive(el, id, on) { // tên cơ sáng lên cùng lúc với cơ trên
   if (!el) return; tayBtn(); const k = id + coTay(); if (el.dataset.k !== k) { el.dataset.k = k; el.innerHTML = musList(id).map(m => `<span data-u="${m}">${MUS[m]}</span>`).join(''); }
   el.hidden = !S.mus || !on; if (stage) [...el.children].forEach(c => c.classList.toggle('on', stage.level_of(c.dataset.u) > .45));
 }
-function bindMus() { const b = $('.musbtn', host), r = () => { b.setAttribute('aria-pressed', S.mus); stage && stage.muscles(S.mus); }; const c = $('.cobtn', host); c.hidden = !stage || host.closest('#player'); c.textContent = COACH[S.coach].split(' ')[0]; c.onclick = () => setCoach(S.coach === 'nu' ? 'nam' : 'nu'); if (!stage) b.hidden = true; r(); b.onclick = () => { S.mus = !S.mus; save(); r(); }; const t = $('.taybtn', host); if (!stage) t.hidden = true; t.setAttribute('aria-pressed', coTay()); t.onclick = () => { S.tay = !coTay(); save(); Pose.tay(S.tay); Engine.height(H()); tayBtn(); }; }
-const musHTML = '<div class="mus"></div><div class="side"><button class="viewbtn"></button><button class="cobtn"></button><button class="musbtn">Nhóm cơ</button><button class="taybtn">Thêm tay</button></div>';
+function bindMus() { const vb = $('.volbtn', host), vp = $('.volpan', host); vb.hidden = !host.closest('#player'); vb.onclick = () => { vp.hidden = !vp.hidden; vb.setAttribute('aria-expanded', !vp.hidden); if (!vp.hidden) { vp.innerHTML = volSliders(); bindVol(vp); } }; const b = $('.musbtn', host), r = () => { b.setAttribute('aria-pressed', S.mus); stage && stage.muscles(S.mus); }; const c = $('.cobtn', host); c.hidden = !stage || host.closest('#player'); c.textContent = COACH[S.coach].split(' ')[0]; c.onclick = () => setCoach(S.coach === 'nu' ? 'nam' : 'nu'); if (!stage) b.hidden = true; r(); b.onclick = () => { S.mus = !S.mus; save(); r(); }; const t = $('.taybtn', host); if (!stage) t.hidden = true; t.setAttribute('aria-pressed', coTay()); t.onclick = () => { S.tay = !coTay(); save(); Pose.tay(S.tay); Engine.height(H()); tayBtn(); }; }
+const musHTML = '<div class="mus"></div><div class="side"><button class="viewbtn"></button><button class="cobtn"></button><button class="musbtn">Nhóm cơ</button><button class="taybtn">Thêm tay</button><button class="volbtn" aria-expanded="false">Âm lượng</button></div><div class="volpan" hidden></div>';
 // Hình người thật: 104 khung hình cho trọn 4 nhịp, xếp trong 4 tấm ảnh, vẽ theo đồng hồ nhịp nên nhanh chậm đều khớp.
 const REAL = { basic: { src: n => `nguoi-that/buoc-co-ban-${n}.webp`, w: 304, h: 656, n: 104, beats: 4, lead: 8 / 12.857 } }, sheets = {};
 function realClip(id, cv, note) {
@@ -199,22 +212,22 @@ const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2,
 function play(n, from = 0) {
   cur = n; const P = $('#player'), L = plans[n], tot = L.reduce((a, g) => a + segSecs(g), 0); Engine.stop();
   $('#app').inert = true; P.hidden = false; act = 0; lastT = 0;
-  P.innerHTML = `<div class="pt"><div class="bars">${L.map(g => `<i style="flex:${segSecs(g) / tot}"><u></u></i>`).join('')}</div><div class="grow"><b id="ph"></b><span id="rm"></span></div><button class="ib" id="pain1" style="width:auto;padding:0 14px;font-weight:700">Thấy đau</button><button class="ib" id="quit" aria-label="Kết thúc buổi">${ic('x')}</button></div>
+  P.innerHTML = `<div class="pt"><div class="bars">${L.map(g => `<i style="flex:${segSecs(g) / tot}"><u></u></i>`).join('')}</div><div class="grow"><b id="ph"></b><span id="rm"></span></div>${FS ? '<button class="ib fsb" type="button">Toàn màn hình</button>' : ''}<button class="ib" id="pain1" style="width:auto;padding:0 14px;font-weight:700">Thấy đau</button><button class="ib" id="quit" aria-label="Kết thúc buổi">${ic('x')}</button></div>
   <div class="stage">${musHTML}<div class="cd" hidden aria-hidden="true"></div><canvas class="face" hidden aria-hidden="true"></canvas>
     <div class="rail"><button class="ib" id="prev" aria-label="Quay lại đoạn trước">${ic('prev')}</button><button class="ib pp" id="pp" aria-label="Tạm dừng">${ic('pause')}</button><button class="ib" id="skip" aria-label="Bỏ qua đoạn này">${ic('next')}</button><div class="bpm"><button class="ib" id="fast" aria-label="Nhanh hơn">${ic('plus')}</button><span id="bpm"></span><button class="ib" id="slow" aria-label="Chậm lại">${ic('minus')}</button></div></div></div>
   <div class="dock"><div class="cue"><div class="watch" hidden>Đứng yên xem trước</div><div class="nxt" hidden><em></em><b></b></div></div><div class="big" id="nm"></div><div class="tip" id="tp"></div><p class="why" hidden></p><div class="feet"><div class="mapbox">${mapSVG(S.level).replace('class="map"', 'class="map" data-live')}</div><div class="chips"></div></div><div class="blocks" hidden></div><div class="clock" hidden></div>
   <div class="ctl"><div class="gb" hidden><button id="again">Xem lại</button><button id="gonow">Vào tập ngay</button></div></div></div>`;
-  mount($('.stage', P)); bindView(); bindMus();
-  // Màn hình dọc: hình trải lên sau thanh trên, khung nhìn chừa đúng phần thanh đó
-  const headFit = () => { const h = matchMedia('(orientation:portrait) and (max-width:899px)').matches ? $('.pt', P)?.offsetHeight || 0 : 0; P.style.setProperty('--hd', h + 'px'); if (stage) stage.head = h; };
+  mount($('.stage', P)); bindView(); bindMus(); fsText();
+  // Màn hình dọc và màn hình rộng: hình trải lên sau thanh trên, khung nhìn chừa đúng phần thanh đó
+  const headFit = () => { const h = matchMedia('(orientation:portrait) and (max-width:899px), (orientation:landscape) and (min-width:900px) and (min-height:621px)').matches ? $('.pt', P)?.offsetHeight || 0 : 0; P.style.setProperty('--hd', h + 'px'); if (stage) stage.head = h; };
   headFit(); addEventListener('resize', () => { if (!P.hidden) headFit(); });
   const el = { bars: $$('.bars u', P), ph: $('#ph'), rm: $('#rm'), nm: $('#nm'), tp: $('#tp'), ch: $('.chips', P), ck: $('.clock', P), wt: $('.watch', P), nx: $('.nxt', P), fc: $('.face', P), cd: $('.cd', P), bk: $('.blocks', P), gb: $('.gb', P), bp: $('.bpm', P), mu: $('.mus', P), bpm: $('#bpm') }, txt = (e, t) => { if (e.textContent !== t) e.textContent = t; };
   const mb = $('.mapbox', P);
   onFrame = f => {
     const { g } = f, hold = g.kind === 'hold'; segArms = !!g.arms;
     // Giãn cơ thì tự nhìn ngang từ phía chân đang tập, cho tới khi người tập tự chọn góc
-    const want = hold ? (g.pose.endsWith('R') ? -1.45 : 1.45) : null;
-    if (stage && !picked && autoKey !== String(want)) { autoKey = String(want); stage.view(want ?? VW[vi][0]); txt($('.viewbtn', P), want == null ? VW[vi][1] : 'Nhìn ngang'); } const t = performance.now(); if (!Engine.paused && lastT && !hold && !g.watch && !g.ready) act += Math.min(.5, (t - lastT) / 1000); lastT = t;
+    const want = hold ? (g.pose.startsWith('side') ? Math.PI : g.pose.endsWith('R') ? -1.45 : 1.45) : null;
+    if (stage && !picked && autoKey !== String(want)) { autoKey = String(want); stage.view(want ?? VW[vi][0]); txt($('.viewbtn', P), want == null ? VW[vi][1] : want === Math.PI ? 'Nhìn trước' : 'Nhìn ngang'); } const t = performance.now(); if (!Engine.paused && lastT && !hold && !g.watch && !g.ready) act += Math.min(.5, (t - lastT) / 1000); lastT = t;
     if (el.at !== Engine.i) { el.at = Engine.i; el.bars.forEach((b, i) => b.style.transform = `scaleX(${i < el.at ? 1 : 0})`); } el.bars[el.at].style.transform = `scaleX(${(f.p / g.count).toFixed(3)})`;
     txt(el.ph, g.phase); const s = Engine.remain(); txt(el.rm, 'Còn ' + fmt(s));
     const m = f.beat && MOVES[f.beat.id]; txt(el.nm, g.ready ? 'Vào vị trí' : hold || g.blocks ? g.title : m.name); P.classList.toggle('guiding', !!g.guide);

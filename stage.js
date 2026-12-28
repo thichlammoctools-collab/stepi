@@ -33,12 +33,25 @@ const Pose = (() => {
     chuv: [[[.45, .34, .06], { sho: 1, tri: .5 }], [[.2, -.2, .22], { sho: .5 }]],
   };
   const ARMOF = { basic: 'cuon', tap: 'cuon', knee: 'day', repeat: 'day', curl: 'nguc', over: 'ngang', touch: 'ngang', vstep: 'chuv' };
+  // Hai tay xen kẽ: tay ngược bên với chân đang bước làm trước, tay kia nghỉ. Bước chữ V: tay cùng bên mở theo chân.
+  // Trả về mức của từng tay: 0 làm, 1 nghỉ, 2 buông thấp; null là hai tay làm cùng lúc (móc gót, bước ngang, qua bục).
+  const THAP = [[.25, -.42, .05], {}];
+  function xenKe(b) {
+    const n = b.f === 'R' ? 'L' : 'R', mot = (k, a = 0, z = 1) => ({ [k]: a, [k === 'R' ? 'L' : 'R']: z });
+    if (['curl', 'touch', 'over'].includes(b.id)) return null;
+    if (b.id === 'vstep') return b.i === 0 ? mot(b.f) : b.i === 1 ? { R: 0, L: 0 } : b.i === 2 ? mot(n) : { R: 1, L: 1 };
+    if (b.id === 'tap') return b.k === 't' ? mot(n) : { R: 1, L: 1 };
+    if (b.id === 'knee') return b.k === 'k' ? mot(n) : b.i === 3 ? { R: 2, L: 2 } : { R: 1, L: 1 };
+    if (b.id === 'repeat') return b.k === 'k' ? mot(n) : b.k === 't' ? mot(b.f) : b.i === 7 ? { R: 2, L: 2 } : { R: 1, L: 1 };
+    const trai = (b.i % 2 === 0) === (b.lead !== 'L'); return mot(trai ? 'L' : 'R');
+  }
   function armWork(st, b) {
-    const id = ARMOF[b.id] || 'cuon';
-    const on = id === 'chuv' ? b.i < 2 : b.id === 'repeat' ? b.k !== 'k' : b.id === 'touch' ? b.k === 'd' : b.id === 'tap' ? b.k === 't' : b.i % 2 === 0;
-    const [h, m] = ARM[id][on ? 0 : 1]; st.hR = h.slice(); st.hL = [-h[0], h[1], h[2]];
+    const id = ARMOF[b.id] || 'cuon', on = b.id === 'touch' ? b.k === 'd' : b.i % 2 === 0, x = xenKe(b) || (on ? { R: 0, L: 0 } : { R: 1, L: 1 });
     delete st.mus.shoR; delete st.mus.shoL; delete st.mus.chest;
-    for (const k in m) k === 'chest' ? st.mus.chest = m[k] : st.mus[k + 'R'] = st.mus[k + 'L'] = m[k];
+    for (const [k, sx] of [['R', 1], ['L', -1]]) {
+      const [h, m] = x[k] === 2 ? THAP : ARM[id][x[k]]; st['h' + k] = [sx * h[0], h[1], h[2]];
+      for (const c in m) c === 'chest' ? st.mus.chest = m[c] : st.mus[c + k] = m[c];
+    }
   }
   // Danh sách trạng thái sau từng nhịp của một đoạn.
   function compile(g, h) {
@@ -52,7 +65,7 @@ const Pose = (() => {
       st.yaw = b.yaw; st.lift = b.lift || 0; st.move = b.f;
       const nen = b.id === 'basic', re = b.f === 'R' ? 1 : -1; // bước cơ bản: hai bàn chân gần song song, rộng hơn hông một chút
       Object.assign(F, { x: b.x + (nen ? .03 * re : 0), z: b.z, y: y0, p: 0, yaw: b.yaw + b.ty + (nen ? .02 * re : 0) });
-      st.id = b.id; st.i = b.i; st.lead = b.lead; st.tuNhien = nen; st.vung = nen && !coTay; st.kp = nen ? { R: [.07, 0, 1], L: [-.07, 0, 1] } : undefined;
+      st.manh = !g.slow && !g.ready; st.id = b.id; st.i = b.i; st.lead = b.lead; st.tuNhien = nen; st.vung = nen && !coTay; st.kp = nen ? { R: [.07, 0, 1], L: [-.07, 0, 1] } : undefined;
       if (b.k === 't') { F.p = .55; if (b.z > -.2 && b.z < 0) F.z = b.z - .06; }
       if (b.k === 'k') Object.assign(F, { x: sup.x + sx * .17, z: sup.z + .33, y: sup.y + .44, p: .35 });
       if (b.k === 'c') Object.assign(F, { x: sup.x + sx * .17, z: sup.z - .37, y: sup.y + .4, p: 1.35 });
@@ -69,21 +82,28 @@ const Pose = (() => {
     const st = base(0); st.mus = muscles(null, 0, name); const R = name.endsWith('R'), n = name.replace(/[RL]$/, '');
     const a = R ? 'R' : 'L', o = R ? 'L' : 'R', s = R ? 1 : -1;
     st.hR = [.215, -.49, .05]; st.hL = [-.215, -.49, .05]; st.still = true;
-    const Z = HOME_Z - .12; st.R.z = st.L.z = Z; st.pz = Z;
+    const Z = n === 'calf' ? 0 : -.1; st.R.z = st.L.z = Z; st.pz = Z; st.nobench = true;
     // grip: tay bám vào chân. t: 0 hông, 1 gối, 2 cổ chân; off: lệch khỏi trục chân; dir: hướng bàn tay
     const both = f => ({ R: f(1), L: f(-1) });
     if (n === 'calf') { // chân sau duỗi thẳng, gót chạm sàn; gối trước chùng; hai tay chống hông
       st[a].z = Z - .48; st[o].z = Z + .28; finish(st); st.pz = Z; st.py = .802; st.lean = .36;
-      st.grip = both(m => ({ leg: m > 0 ? 'R' : 'L', t: 0, off: [m * .122, .115, -.03], dir: [-m * .2, -.45, .87], out: 1.6, curl: .25 })); }
+      st.grip = both(m => ({ leg: m > 0 ? 'R' : 'L', t: 0, off: [m * .14, .125, -.035], dir: [-m * .2, -.45, .87], out: 1.6, curl: 0 })); }
     else if (n === 'quad') { // đùi buông thẳng, hai gối khép, gót về mông, tay cùng bên nắm cổ chân
-      Object.assign(st[a], { y: .76, p: 2.3 }); st.k[a] = 'c'; finish(st); st[a].x = st.px + s * HIPW * .8; st[a].z = st.pz - .19; st.kp = { [a]: [0, -1, .12] };
-      st['h' + o] = [-s * .4, -.16, .12]; st.grip = { [a]: { leg: a, t: 1.9, off: [s * .06, .03, -.035], dir: [-s * .45, -.85, .1], curl: .65 } }; }
+      Object.assign(st[a], { y: .82, p: 3.35 }); st.k[a] = 'c'; finish(st); st[a].x = st.px + s * HIPW * .8; st[a].z = st.pz - .14; st.kp = { [a]: [0, -1, .12] };
+      st['h' + o] = [-s * .4, -.16, .12]; st.lean = .05; st.grip = { [a]: { leg: a, foot: .092, up: -.047, side: s * .068, off: [0, 0, 0], dir: 'foot', turn: -s * .35, roll: s * 1.5, curl: .65 } }; }
     else if (n === 'ham') { // chân trước duỗi thẳng, mũi chân hất lên; đẩy hông ra sau, hai tay tì lên đùi chân trụ
       Object.assign(st[a], { z: Z + .36, p: -.45 }); st.pz = Z - .1; st.py = .812; st.lean = .72;
       st.grip = both(m => ({ leg: o, t: .5, off: [m * .045, .1, .065], dir: 'thigh', out: .8, curl: .15 })); }
     else if (n === 'glute') { // ôm gối lên gần ngực
       Object.assign(st[a], { z: Z + .15, y: .63, p: .25 }); st.k[a] = 'k'; finish(st); st.pz -= .02; st.lean = .12;
       st.grip = both(m => ({ leg: a, t: 1.17, off: [m * .12, .015, .07], dir: [-m, -.1, .45], out: 1, curl: .3 })); }
+    else if (n === 'fold') { // hai chân rộng bằng hông, gối hơi chùng, gập từ hông, đầu và tay thả xuống
+      st.lean = 2.2; st.gap = true; st.pz = Z - .15; st.py = .84;
+      st.grip = both(m => ({ leg: m > 0 ? 'R' : 'L', t: 1.75, off: [m * .025, 0, .1], dir: [0, -1, .12], out: .7, curl: 0 })); }
+    else if (n === 'side') { // chân rộng, một tay vươn qua đầu, tay kia chống hông, nghiêng sang bên đối diện
+      st.R.x = .19; st.L.x = -.19; st.py = .865; st.bend = -s * .36;
+      st['h' + a] = [-s * .13, .47, .03]; st['e' + a] = [s, .1, -.15];
+      st.grip = { [o]: { leg: o, t: 0, off: [-s * .14, .125, -.035], dir: [s * .2, -.45, .87], out: 1.6, curl: 0 } }; }
     else if (n === 'chest') { st.hR = [.035, -.45, -.25]; st.hL = [-.035, -.45, -.25]; st.lean = -.1; st.grip = { R: null, L: null, clasp: true }; }
     return st;
   }
@@ -101,7 +121,16 @@ const Pose = (() => {
   function hands(get, t) { const k = Math.floor(t), u = t - k, P = get(k - 1), A = get(k), B = get(k + 1), N = get(k + 2), g = h => A[h].map((v, i) => sp(P[h][i], v, B[h][i], N[h][i], u, .5)); return [g('hR'), g('hL')]; }
   const TAP3 = [[-.2, .2], [-.1, .2], [0, .2], [.1, .2], [.2, .2]];
   // Bước cơ bản chuyển động theo người thật (duyệt 28/12): dồn người sang chân trụ, nhún, nhấc gối, hông và vai xoay ngược, tay đánh ngược chân.
+  // Dứt khoát: chân đi nhanh rồi đặt xuống chắc đúng phách, nhún sâu hơn khi tiếp đất, nhấc cao và đánh tay rộng hơn.
   function sample(get, u) {
+    const A = get(0), B = get(1), m = L(A.manh ? 1 : 0, B.manh ? 1 : 0, ez(u)); if (!m) return emDiu(get, u);
+    const c = cl((u - .1) / .78), o = emDiu(get, u + (c * c * (3 - 2 * c) - u) * .72 * m);
+    o.py -= .024 * m * bump(u, 0, .42);
+    if (B.move && !B.still && !A.still) { const up = o[B.move]; up.y += .04 * m * bump(u, .12, .86); }
+    for (const [k, sx] of [['hR', 1], ['hL', -1]]) if (o[k]) { const n = [.215 * sx, -.49, .05]; o[k] = o[k].map((v, i) => n[i] + (v - n[i]) * (1 + (i ? .16 : .06) * m)); }
+    return o;
+  }
+  function emDiu(get, u) {
     const o = mau(get, u), A = get(0), B = get(1), wa = A.tuNhien ? 1 : 0, wb = B.tuNhien ? 1 : 0; if (!wa && !wb) return o;
     const w = L(wa, wb, ez(u)), S = wb ? B : A, t = (wb ? B.i : A.i + 1) + u, g = S.lead === 'L' ? -1 : 1, P = Math.PI, cos = Math.cos, nhip = ((t % 4) + 4) % 4;
     const tron = (a, b, k = w) => a + (b - a) * k;
@@ -144,7 +173,7 @@ const Pose = (() => {
     let lim = 0, W = 0; for (const [s, sx] of [['R', 1], ['L', -1]]) {
       const F = o[s], air = k => k === 'k' || k === 'c', fa = air(A.k[s]) ? 1 : 0, fb = air(B.k[s]) ? 1 : 0, free = Math.min(1, B.move === s ? Math.max(fa, ez(u / .75)) : fa) , off = B.move === s && !fb ? free * (1 - ez((u - .4) / .6)) : free;
       const hx = o.px + sx * HIPW * Math.cos(o.yaw), hz = o.pz - sx * HIPW * Math.sin(o.yaw), d = Math.hypot(hx - F.x, hz - F.z), top = F.y + .14 + off * .5 + (A.k[s] === 't' ? .06 * (1 - (B.move === s ? ez(u) : 0)) : 0) + (B.k[s] === 't' && B.move === s ? .06 * ez(u) : 0) + Math.sqrt(Math.max(.1, (.858 + .012 * (1 - o.live)) ** 2 - d * d)), e = Math.exp(-top * 60); lim += e; W += 1; }
-    lim = -Math.log(lim) / 60 + .006 + .006 * (1 - o.live); const over = o.py - lim; o.py = lim + (over - Math.sqrt(over * over + .0012 * o.live + .0002)) / 2; o.mus = B.mus; o.grip = B.grip; o.kp = B.kp; return o;
+    lim = -Math.log(lim) / 60 + .006 + .006 * (1 - o.live); const over = o.py - lim; o.py = lim + (over - Math.sqrt(over * over + .0012 * o.live + .0002)) / 2; o.mus = B.mus; o.nobench = B.nobench; o.gap = B.gap; o.bend = B.bend; o.eR = B.eR; o.eL = B.eL; o.grip = B.grip; o.kp = B.kp; return o;
   }
   const V = (x, y, z) => ({ x, y, z }), add = (a, b, k = 1) => V(a.x + b.x * k, a.y + b.y * k, a.z + b.z * k), sub = (a, b) => add(a, b, -1);
   const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z, len = a => Math.hypot(a.x, a.y, a.z) || 1e-6, nor = a => { const l = len(a); return V(a.x / l, a.y / l, a.z / l); };
@@ -159,8 +188,9 @@ const Pose = (() => {
     const fw = face(s.yaw), rt = side(s.yaw), pf = face(s.yaw + tw), pr = nor(add(side(s.yaw + tw), V(0, 1, 0), .075 * sw * lv)); // hông bên chân trụ nhô lên
     const hsw = s.hsw ?? sw, htw = s.htw ?? tw, hb = s.hbob ?? bob, hf = face(s.hyaw ?? s.yaw);
     const ct = s.yaw - htw * .9, cfw = face(ct), crt = nor(add(side(ct), V(0, 1, 0), -.05 * hsw * lv)); // vai nghiêng và xoay ngược hông
-    const up = nor(add(V(fw.x * Math.sin(s.lean), Math.cos(s.lean), fw.z * Math.sin(s.lean)), rt, .035 * sw * lv)), pel = V(s.px, s.py, s.pz), chest = add(pel, up, .34), neck = add(pel, up, .53);
-    const cf = nor(add(cfw, V(0, -Math.sin(s.lean), 0))), out = { pel, chest, neck, up, fw, rt, cf, pf, pu: nor(V(-pr.x * pr.y, 1, -pr.z * pr.y)), head: add(add(neck, up, .13), fw, .015 + .006 * hb), hf: nor(add(hf, V(0, -Math.sin(s.lean) * .25 + .045 * hb, 0))), hu: nor(add(V(0, 1, 0), rt, -.055 * hsw * lv)), leg: {}, arm: {} };
+    const up = nor(add(V(fw.x * Math.sin(s.lean), Math.cos(s.lean), fw.z * Math.sin(s.lean)), rt, .035 * sw * lv + Math.tan(s.bend || 0))), pel = V(s.px, s.py, s.pz), chest = add(pel, up, .34), neck = add(pel, up, .53);
+    const bd = s.bend || 0, vai = bd ? nor(add(V(crt.x * Math.cos(bd), 0, crt.z * Math.cos(bd)), V(0, 1, 0), -Math.sin(bd))) : crt;
+    const cf = s.gap ? V(fw.x * Math.cos(s.lean), -Math.sin(s.lean), fw.z * Math.cos(s.lean)) : nor(add(cfw, V(0, -Math.sin(s.lean), 0))), out = { pel, chest, neck, up, fw, rt, cf, pf, pu: nor(V(-pr.x * pr.y, 1, -pr.z * pr.y)), head: add(add(neck, up, .13), fw, .015 + .006 * hb), hf: nor(add(hf, V(0, -Math.sin(s.lean) * .25 + .045 * hb, 0))), hu: nor(add(V(0, 1, 0), rt, -.055 * hsw * lv)), leg: {}, arm: {} };
     for (const [k, sx] of [['R', 1], ['L', -1]]) {
       const F = s[k], ff = face(F.yaw), hip = add(pel, pr, sx * HIPW); let dir, fup, bend = 0;
       const ankle = p => { const cp = Math.cos(p), sn = Math.sin(p); dir = V(ff.x * cp, -sn, ff.z * cp); fup = V(ff.x * sn, cp, ff.z * sn); const flat = V(F.x, F.y + .08, F.z), toe = add(add(add(V(F.x, F.y + .035, F.z), ff, .12), dir, -.12), fup, .045), w = p <= 0 ? 0 : 1 - ez((F.y - .22) / .2); bend = Math.max(0, p) * w; return add(flat, sub(toe, flat), w); };
@@ -168,13 +198,19 @@ const Pose = (() => {
       if (far(ank) && F.p >= -.2 && F.y < .3) { let lo = Math.max(0, F.p), hi = 1.05; for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2; far(ankle(m)) ? lo = m : hi = m; } ank = ankle(hi); } // chân sau tự nhón gót
       const [kn, an] = ik(hip, ank, TH, SH, s.kp && s.kp[k] ? V(...s.kp[k]) : add(add(pf, ff, 1.6), rt, sx * .06));
       out.leg[k] = { hip, kn, an, dir, fup, toe: bend, miss: len(sub(an, ank)) };
-      const h = s['h' + k], mid = add(chest, up, .12), sh = add(mid, crt, sx * SHW), hand = add(add(add(mid, crt, h[0] + sx * (SHW - .158)), V(0, 1, 0), h[1]), cfw, h[2]);
-      const [el, ha] = ik(sh, hand, UA, FA, add(add(V(0, -.7, 0), crt, sx * .28), cfw, -.8));
+      const h = s['h' + k], mid = add(chest, up, .12); let hand = add(add(add(mid, vai, h[0] + sx * (SHW - .158)), V(0, 1, 0), h[1]), cfw, h[2]);
+      // giơ tay thì cả bả vai xoay lên: khớp vai nâng và khép vào, để vai không gãy nếp
+      const v0 = add(mid, vai, sx * SHW), nang = ez((dot(nor(sub(hand, v0)), up) + .35) / 1.3), sh = add(add(v0, up, .042 * nang), vai, -sx * .02 * nang); hand = add(hand, up, .038 * nang);
+      const [el, ha] = ik(sh, hand, UA, FA, s['e' + k] ? V(...s['e' + k]) : add(add(V(0, -.7, 0), crt, sx * .28), cfw, -.8));
       out.arm[k] = { sh, el, ha };
     }
-    for (const k of ['R', 'L']) { const w = s.grip && s.grip[k]; if (!w) continue; const l = out.leg[w.leg], sh = out.arm[k].sh, p = w.t <= 1 ? add(l.hip, sub(l.kn, l.hip), w.t) : add(l.kn, sub(l.an, l.kn), w.t - 1);
+    if (s.gap) { // gập sâu: hông ngả theo, đầu thả xuống
+      const hip = s.lean * .5; out.pu = V(fw.x * Math.sin(hip), Math.cos(hip), fw.z * Math.sin(hip));
+      out.hu = up; out.hf = cf; out.head = add(neck, up, .13); }
+    if (bd) out.hu = nor(add(V(0, 1, 0), rt, Math.tan(bd) * .8));
+    for (const k of ['R', 'L']) { const w = s.grip && s.grip[k]; if (!w) continue; const l = out.leg[w.leg], sh = out.arm[k].sh, p = w.foot != null ? add(add(add(l.an, l.dir, w.foot), l.fup, w.up || 0), rt, w.side || 0) : w.t <= 1 ? add(l.hip, sub(l.kn, l.hip), w.t) : add(l.kn, sub(l.an, l.kn), w.t - 1);
       const [el, ha] = ik(sh, add(p, V(w.off[0], w.off[1], w.off[2])), UA, FA, add(add(V(0, -.7, 0), rt, (k === 'R' ? 1 : -1) * (w.out ?? .5)), fw, -.6));
-      out.arm[k] = { sh, el, ha, dir: w.dir && nor(w.dir === 'thigh' ? sub(l.kn, l.hip) : V(...w.dir)) }; }
+      out.arm[k] = { sh, el, ha, dir: w.dir && nor(w.dir === 'thigh' ? sub(l.kn, l.hip) : w.dir === 'foot' ? add(l.fup, rt, w.turn) : V(...w.dir)), roll: w.roll || 0 }; }
     out.grip = s.grip && { R: s.grip.clasp ? .5 : s.grip.R?.curl || 0, L: s.grip.clasp ? .5 : s.grip.L?.curl || 0 };
     out.tay = s.tay;
     return out;
@@ -332,7 +368,7 @@ function makeStage() {
     get coachReady() { return !!man; }, get who() { return man ? man.D.ten : ''; }, cam: null,
     level(l) { level = l; bench.visible = l > 0; tape.visible = l === 0; },
     draw(pose, land) {
-      const q = Pose.solve(pose); flex(pose.mus);
+      const q = Pose.solve(pose); flex(pose.mus); bench.visible = level > 0 && !pose.nobench; tape.visible = level === 0 && !pose.nobench;
       basis(B.hipM, q.pel, q.pf, q.pu); basis(B.torso, q.chest, q.cf, q.up); link(B.neck, P(q.neck, q.up, .06), P(q.neck, q.up, -.06));
       basis(B.head, q.head, q.hf, q.hu); if (man) { const t = man.D.tail, bk = v(q.hf).negate().setY(0).normalize(); if (t && man.hp) { TLEN = t.len; tail(a4.fromArray(t.root).applyQuaternion(man.hq).add(man.hp), bk, v(q.neck)); } man.face(api.mood, api.talking, api.clock() / 1000); man.draw(q, t && man.hp ? tp : null, lvl, api.clock() / 1000); }
       else { TLEN = .058; B.head.updateMatrixWorld(); tail(B.head.localToWorld(new T.Vector3(0, .06, .112)), v(q.hf).negate().setY(0).normalize(), v(q.neck)); }
