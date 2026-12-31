@@ -243,10 +243,10 @@ function play(n, from = 0) {
     if (stage) { stage.faceTo = el.fc.hidden ? null : el.fc; stage.talking = talk && !Engine.paused; stage.mood = praise ? 1 : meet ? .8 : .35; } mb.hidden = !!g.stretch; { const id = hold ? (g.pose || '').replace(/[RL]$/, '') : f.beat.id; musLive(el.mu, id, !!WORK[id] && !g.ready); } el.bp.style.visibility = hold || g.guide ? 'hidden' : '';
     let nn = '', c = 0; if (f.beat && f.beat.end < g.count) { c = f.beat.end - f.k; nn = MOVES[g.beats[f.beat.end].id].name; } else if (f.next) { c = hold ? Math.ceil(f.left) : g.count - f.k; const q = f.next; nn = q.kind === 'hold' ? q.title : q.guide ? 'Hướng dẫn: ' + lower(q.blocks ? q.title : MOVES[q.beats[0].id].name) : q.ready ? 'Vào vị trí' : MOVES[q.beats[0].id].name; }
     const sh = nn && c <= 4 && !g.guide && !g.ready; el.nx.hidden = !sh; if (sh) { txt($('em', el.nx), String(c)); txt($('b', el.nx), nn); }
-    const bp = Math.round(g.bpm * (g.watch ? 1 : S.mul)); if (el.b0 !== bp) { el.b0 = bp; el.bpm.innerHTML = bp + '<small>nhịp/phút</small>'; }
+    const bp = Math.round(Engine.bpm || g.bpm * (g.watch ? 1 : S.mul)); if (el.b0 !== bp) { el.b0 = bp; el.bpm.innerHTML = bp + '<small>nhịp/phút</small>'; }
   };
   while (from > 0 && !L[from].guide && (L[from - 1].guide || L[from - 1].ready)) from--; // tập tiếp thì xem lại phần hướng dẫn
-  Engine.load(L, { h: H(), mul: S.mul, start: from, onSeg: i => { try { localStorage.setItem(RK, JSON.stringify({ s: n, i, t: Date.now() })); } catch (e) {} }, onEnd: () => finish(n) });
+  Engine.load(L, { h: H(), mul: S.mul, base: SESSIONS[n].bpm, start: from, onSeg: i => { try { localStorage.setItem(RK, JSON.stringify({ s: n, i, t: Date.now() })); } catch (e) {} }, onEnd: () => finish(n) });
   $('#again').onclick = () => { Engine.go(Engine.i); if (Engine.paused) tog(true); }; $('#gonow').onclick = () => { Engine.go(Engine.i + 1); if (Engine.paused) tog(true); };
   const pp = $('#pp'), ref = () => { pp.innerHTML = ic(Engine.paused ? 'play' : 'pause'); pp.setAttribute('aria-label', Engine.paused ? 'Tập tiếp' : 'Tạm dừng'); };
   const tog = v => { if (v ?? Engine.paused) { Sound.init(); lastT = 0; Engine.play(); wake(true); } else { Engine.pause(); wake(false); } ref(); }; P.tog = tog;

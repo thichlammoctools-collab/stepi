@@ -127,20 +127,30 @@ const Sound = (() => {
     Object.assign(to, { el, bpm: info.bpm, beats: info.beats || null, off: info.off || [], name }); loud(); route(to);
   }
   const mine = () => { const s = cur(); return s && s.el; };
-  // Phách của bài ngay lúc này. Bài chỉnh tốc độ về gần nhịp tập (0,85 đến 1,2 lần), đồng hồ tập chạy đúng theo phách của bài.
+  // Phách của bài ngay lúc này. Bài chỉnh tốc độ về gần nhịp chính của buổi (0,82 đến 1,2 lần), đồng hồ tập chạy đúng theo phách của bài.
   // Bài chỉ có MỘT tốc độ cho cả buổi (chỉ đổi khi người tập bấm nhanh/chậm), không đổi theo từng đoạn.
-  function speed(mul) {
-    let r = 112 * mul / cur().bpm, mult = 1; if (r > 1.45) { r /= 2; mult = .5; } else if (r < .72) { r *= 2; mult = 2; }
+  function speed(mul, base = 112) {
+    let r = base * mul / cur().bpm, mult = 1; if (r > 1.45) { r /= 2; mult = .5; } else if (r < .72) { r *= 2; mult = 2; }
     return { r: Math.min(1.2, Math.max(.82, r)), mult };
   }
-  // lock: đoạn tập đúng nhịp thì trả về phách của bài để đồng hồ tập bám theo; đoạn hướng dẫn, học chậm giữ nhịp riêng.
-  function sync(mul, lock) {
+  // Mỗi đoạn có bước đều bám phách của bài, kể cả khởi động, hướng dẫn, học chậm và hạ nhịp, để nhịp bước không lên xuống so với nhạc.
+  // f: số phách nhạc cho một bước. Học chậm, và phần hướng dẫn khi nhạc nhanh hơn nhiều, đi nửa nhịp (hai phách một bước).
+  function stepEvery(g, full, mul) {
+    if (g.slow) return full / 2 >= 40 ? 2 : 1;
+    const want = g.bpm * (g.watch ? 1 : mul), half = Math.abs(Math.log(full / 2 / want)) < Math.abs(Math.log(full / want));
+    if (half) return 2;
+    if (g.talk && g.count * 60 / full < g.talk + .5) return 2; // phần hướng dẫn: đủ thời gian đọc hết câu
+    return 1;
+  }
+  function sync(mul, g, base) {
     const song = cur(), el = mine(), b = el && song.beats; if (!el || !b || b.length < 16 || el.paused || set.music <= 0) return null;
-    const { r, mult } = speed(mul); if (Math.abs(el.playbackRate - r) > .005) el.playbackRate = r;
-    const t = el.currentTime; let lo = 0, hi = b.length - 1; if (!lock || t < b[0] || t >= b[hi]) return null;
-    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (b[m] <= t) lo = m; else hi = m; }
-    const x = Math.max(0, lo - 4), y = Math.min(b.length - 1, lo + 4), per = (b[y] - b[x]) / (y - x);
-    return { dur: per * mult / r, beat: (lo + (t - b[lo]) / (b[lo + 1] - b[lo]) - (song.off[lo >> 5] || 0)) / mult };
+    const { r, mult } = speed(mul, base); if (Math.abs(el.playbackRate - r) > .005) el.playbackRate = r;
+    const t = el.currentTime, hi = b.length - 1; if (!g || t < b[0]) return null;
+    const f = stepEvery(g, song.bpm * r / mult, mul), k = mult * f;
+    if (t >= b[hi]) { const per = (b[hi] - b[hi - 8]) / 8; return { dur: per * k / r, beat: (hi + (t - b[hi]) / per) / k, bpm: song.bpm * r / k, k }; } // phần đuôi trước khi bài lặp lại
+    let lo = 0, up = hi; while (up - lo > 1) { const m = (lo + up) >> 1; if (b[m] <= t) lo = m; else up = m; }
+    const x = Math.max(0, lo - 4), y = Math.min(hi, lo + 4), per = (b[y] - b[x]) / (y - x);
+    return { dur: per * k / r, beat: (lo + (t - b[lo]) / (b[lo + 1] - b[lo]) - (song.off[lo >> 5] || 0)) / k, bpm: song.bpm * r / k, k };
   }
   return {
     sync, song, tempo, useSong, set, init, get ok() { return ctx && ctx.state === 'running'; },
@@ -211,7 +221,7 @@ const Voice = (() => {
 // Máy chạy đoạn: giữ vị trí theo nhịp, tạm dừng, đổi nhịp mượt.
 const Engine = (() => {
   let segs = [], st = [], i = 0, t0 = 0, mul = 1, paused = true, pAt = 0, sched = -1, opt = {}, timer = 0, h = 0, said = -1, clk = 0;
-  let sd = 0, last = 0; // sd: độ dài một phách theo bài đang phát
+  let sd = 0, last = 0, tb = 0, lk = 0, adj = 0; // sd: độ dài một phách theo bài đang phát; tb: nhịp bước thật lúc bám theo bài
   const now = () => performance.now() / 1000, dur = g => sd && g.kind === 'beat' ? sd : 60 / (g.bpm * (g.kind === 'hold' || g.watch ? 1 : mul));
   const pos = () => ((paused ? pAt : now()) - t0) / dur(segs[i]);
   function runs(g) { // gộp các nhịp liền nhau của cùng một động tác
@@ -239,10 +249,13 @@ const Engine = (() => {
       g = segs[i]; sched = -1; said = -1; p = pos(); opt.onSeg && opt.onSeg(i);
       if (p > g.count) { t0 = now(); p = 0; }
     }
-    const m = opt.silent ? null : Sound.sync(mul, g.kind === 'beat' && !g.watch && !g.slow && !g.guide && g.bpm >= 100), nd = m ? m.dur : 0, t = now(), dt = Math.min(.1, t - last); last = t;
+    const m = opt.silent ? null : Sound.sync(mul, g.kind === 'beat' ? g : null, opt.base), nd = m ? m.dur : 0, t = now(), dt = Math.min(.1, t - last); last = t; tb = m ? m.bpm : 0;
     if (Math.abs(nd - sd) > .001) { const q = pos(); sd = nd; t0 = t - q * dur(g); p = pos(); }
+    // Vừa bắt đầu bám bài (sau lúc nghỉ, giãn cơ) hoặc vừa đổi số phách cho một bước: lấy luôn phách nhạc gần nhất làm mốc,
+    // không kéo đồng hồ cả vài nhịp để đuổi đầu ô nhịp, vì kéo như vậy làm nhịp bước nhanh chậm thấy rõ.
+    if (m && m.k !== lk) { const e = ((m.beat - p) % 4 + 6) % 4 - 2; adj = -Math.round(e * m.k) / m.k; } lk = m ? m.k : 0;
     if (m) { // kéo nhẹ đồng hồ (tối đa 12%) cho phách tập trùng phách nhạc và đầu ô nhịp
-      const err = ((m.beat - p) % 4 + 6) % 4 - 2, lim = (Math.abs(err) > .5 ? .22 : .12) * dt / sd; t0 -= Math.max(-lim, Math.min(lim, err * .15)) * sd; p = pos(); }
+      const err = ((m.beat + adj - p) % 4 + 6) % 4 - 2, lim = (Math.abs(err) > .5 ? .22 : .12) * dt / sd; t0 -= Math.max(-lim, Math.min(lim, err * .15)) * sd; p = pos(); }
     cue(g, p);
     if (!opt.silent) { const d = dur(g), lim = Math.min(g.count * 2 - 1, Math.floor((p + .13 / d) * 2)); if (sched < p * 2 - 2) sched = Math.ceil(p * 2) - 1; while (sched < lim) { sched++; Sound.half(g, sched, (sched / 2 - p) * d, d); const left = g.count - sched / 2; if (g.kind === 'beat' && g.ready && !(sched & 1) && left <= 4 && left > 0 && segs[i + 1] && !opt.loop) Sound.tick((sched / 2 - p) * d, left === 1); } }
   }
@@ -262,7 +275,7 @@ const Engine = (() => {
     go(n) { if (n < 0) n = 0; if (n >= segs.length) { api.pause(); opt.onEnd && opt.onEnd(); return; } i = n; t0 = pAt = now(); sched = said = -1; Voice.stop(); opt.onSeg && opt.onSeg(i); },
     mul(m) { if (segs.length) { const p = pos(); mul = m; t0 = (paused ? pAt : now()) - p * dur(segs[i]); sched = Math.floor(p * 2); } else mul = m; },
     height(v) { h = v; st = segs.map(g => Pose.compile(g, h)); },
-    get paused() { return paused; }, get seg() { return segs[i]; }, get i() { return i; }, get segs() { return segs; }, get live() { return segs.length > 0; },
+    get bpm() { return tb; }, get paused() { return paused; }, get seg() { return segs[i]; }, get i() { return i; }, get segs() { return segs; }, get live() { return segs.length > 0; },
     seek(k) { t0 = (paused ? pAt : now()) - k * dur(segs[i]); sched = Math.floor(k * 2); },
     frame(ms) { tick(); if (ms && !paused) clk = Math.min(ms / 1000, now()); const g = segs[i], p = Math.min(g.count - .0001, Math.max(0, ((paused ? pAt : ms ? clk : now()) - t0) / dur(g))), k = Math.floor(p); return { g, p, k, u: p - k, get: j => at(i, k + j), a: at(i, k), b: at(i, k + 1), beat: g.kind === 'beat' ? g.beats[k] : null, next: segs[i + 1], left: g.count - p, secs: (g.count - p) * dur(g) }; },
     remain() { let s = (segs[i].count - pos()) * dur(segs[i]); for (let k = i + 1; k < segs.length; k++) s += segs[k].count * dur(segs[k]); return s; }

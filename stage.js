@@ -65,7 +65,7 @@ const Pose = (() => {
       st.yaw = b.yaw; st.lift = b.lift || 0; st.move = b.f;
       const nen = b.id === 'basic', re = b.f === 'R' ? 1 : -1; // bước cơ bản: hai bàn chân gần song song, rộng hơn hông một chút
       Object.assign(F, { x: b.x + (nen ? .03 * re : 0), z: b.z, y: y0, p: 0, yaw: b.yaw + b.ty + (nen ? .02 * re : 0) });
-      st.manh = !g.slow && !g.ready; st.id = b.id; st.i = b.i; st.lead = b.lead; st.tuNhien = nen; st.vung = nen && !coTay; st.kp = nen ? { R: [.07, 0, 1], L: [-.07, 0, 1] } : undefined;
+      st.manh = !g.slow && !g.ready; st.ngang = b.k === 'd' && b.lab.startsWith('ngang') ? 1 : 0; st.id = b.id; st.i = b.i; st.lead = b.lead; st.tuNhien = nen; st.vung = nen && !coTay; st.kp = nen ? { R: [.07, 0, 1], L: [-.07, 0, 1] } : undefined;
       if (b.k === 't') { F.p = .55; if (b.z > -.2 && b.z < 0) F.z = b.z - .06; }
       if (b.k === 'k') Object.assign(F, { x: sup.x + sx * .17, z: sup.z + .33, y: sup.y + .44, p: .35 });
       if (b.k === 'c') Object.assign(F, { x: sup.x + sx * .17, z: sup.z - .37, y: sup.y + .4, p: 1.35 });
@@ -122,7 +122,15 @@ const Pose = (() => {
   const TAP3 = [[-.2, .2], [-.1, .2], [0, .2], [.1, .2], [.2, .2]];
   // Bước cơ bản chuyển động theo người thật (duyệt 28/12): dồn người sang chân trụ, nhún, nhấc gối, hông và vai xoay ngược, tay đánh ngược chân.
   // Dứt khoát: chân đi nhanh rồi đặt xuống chắc đúng phách, nhún sâu hơn khi tiếp đất, nhấc cao và đánh tay rộng hơn.
-  function sample(get, u) {
+  // Bước ngang (bước chạm ngang, chữ L): nhún xuống khi chân bước đặt xuống. Hai gối chùng sâu nhất đúng phách tiếp đất,
+  // chân trụ không duỗi thẳng lúc chân kia đang bay, rồi nhẹ nhàng đứng lên lại ở nhịp chạm.
+  function nhun(get, u, o) {
+    const A = get(0), B = get(1), a = A.ngang || 0, b = B.ngang || 0; if (!a && !b) return o;
+    o.py -= b * (.02 * bump(u, .1, .8) + .032 * bump(u, .45, 1.55)) + a * .032 * bump(u + 1, .45, 1.55);
+    return o;
+  }
+  function sample(get, u) { return nhun(get, u, dut(get, u)); }
+  function dut(get, u) {
     const A = get(0), B = get(1), m = L(A.manh ? 1 : 0, B.manh ? 1 : 0, ez(u)); if (!m) return emDiu(get, u);
     const c = cl((u - .1) / .78), o = emDiu(get, u + (c * c * (3 - 2 * c) - u) * .72 * m);
     o.py -= .024 * m * bump(u, 0, .42);

@@ -185,7 +185,7 @@ function withGuides(t) {
       const bpm = one ? 84 : 100, size = expand(ids).beats.length, need = Math.max(speech(say), known ? 6 : 9) * bpm / 60;
       const all = expand(one ? rep(ids, Math.ceil(need / size)) : ids), cut = one ? why ? 48 : 32 : known ? 16 : 32; let beats = all.beats; lead = all.lead;
       if (beats.length > cut) { lead = beats[cut].lead; beats = beats.slice(0, cut); }
-      out.push({ kind: 'beat', phase: g.phase, title: g.title, beats, count: beats.length, bpm, watch: true, guide: true, blocks: one ? null : bl, arms: g.arms, tip, say, why });
+      out.push({ kind: 'beat', phase: g.phase, title: g.title, beats, count: beats.length, bpm, watch: true, guide: true, blocks: one ? null : bl, arms: g.arms, tip, say, why, talk: speech(say) });
       bl.forEach(b => seen.add(b.id)); seen.add(g.combo || g.title);
     }
     const first = g.beats[0], w = g.slow || same ? g.say : first.lead === 'L' && MOVES[first.id].sayL || MOVES[first.id].say;

@@ -182,10 +182,15 @@
   async function record(id) {
     const me = ++run, ui = stage('Đang mở camera'); ui.cancel.onclick = () => setup(id);
     const v = document.createElement('video'); v.muted = true; v.playsInline = true;
-    try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 720 }, height: { ideal: 1280 } }, audio: false }); v.srcObject = stream; await v.play(); }
+    try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, aspectRatio: { ideal: 9 / 16 }, width: { ideal: 720 }, height: { ideal: 1280 } }, audio: false }); v.srcObject = stream; await v.play(); }
     catch (e) { return me === run && setup(id, 'Không mở được camera. Hãy mở link bằng Chrome hoặc Safari và cho phép dùng camera, hoặc chọn video đã quay.'); }
     if (me !== run) return stream && stream.getTracks().forEach(t => t.stop());
-    const draw = p => { ui.cv.width = v.videoWidth; ui.cv.height = v.videoHeight; ui.x.drawImage(v, 0, 0); skeleton(ui.x, p); };
+    // Nhiều máy Android trả hình camera trước nằm ngang dù đã xin khung dọc. Khi đó cắt giữa hình thành khung dọc 9:16,
+    // để màn quay, bộ nhận dạng và video phân tích đều đứng dọc, đầy màn hình.
+    const fr = document.createElement('canvas'), fx = fr.getContext('2d');
+    const frame = () => { const w = v.videoWidth, ht = v.videoHeight; if (!w || !ht) return fr; const cw = Math.min(w, Math.round(ht * 9 / 16)), ch = Math.min(ht, Math.round(w * 16 / 9));
+      if (fr.width !== cw || fr.height !== ch) { fr.width = cw; fr.height = ch; } fx.drawImage(v, (w - cw) / 2, (ht - ch) / 2, cw, ch, 0, 0, cw, ch); return fr; };
+    const draw = p => { const f = frame(); if (!f.width) return; ui.cv.width = f.width; ui.cv.height = f.height; ui.x.drawImage(f, 0, 0); skeleton(ui.x, p); };
     ui.label.textContent = 'Đang tải bộ nhận dạng'; let loading = true; (function preview() { if (loading && me === run) { draw(); requestAnimationFrame(preview); } })();
     try { await engine(); } catch (e) { loading = false; return me === run && setup(id, 'Chưa tải được bộ nhận dạng. Kiểm tra mạng rồi thử lại.'); }
     loading = false;
@@ -193,7 +198,8 @@
     say(`Vào vị trí. ${TESTS[id].name}.`);
     while (me === run) {
       const s = (performance.now() - t0) / 1000; if (s >= 28) break;
-      const g = grab(v, v.videoWidth, v.videoHeight), p = await detect(g.c, g.c.width, g.c.height); if (me !== run) return;
+      const f = frame(); if (!f.width) { await wait(50); continue; }
+      const g = grab(f, f.width, f.height), p = await detect(g.c, g.c.width, g.c.height); if (me !== run) return;
       draw(p && p.map(q => ({ ...q, x: q.x / g.k, y: q.y / g.k })));
       const left = Math.ceil(8 - s), text = s < 8 ? `Vào vị trí: ${left}` : `Đang quay: còn ${Math.ceil(28 - s)} giây`; ui.label.textContent = text;
       const word = s < 8 ? left <= 3 ? String(left) : '' : s < 9 ? 'Bắt đầu' : ''; if (word && word !== spoke) say(spoke = word);
