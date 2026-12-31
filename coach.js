@@ -74,7 +74,7 @@ function makeCoach(T, parent, D, onReady) {
       line = new T.SkinnedMesh(g, lm); line.bind(sk, new T.Matrix4()); line.frustumCulled = false; line.visible = false; group.add(line);
     }
     const mac = () => !p.opt || !!window.AOBALO; // ao tuy chon: chi hien khi nguoi dung bat
-    (window.KIEU ||= []).push(h => { o.material = h ? tm : m; o.visible = mac(); if (duoiAo) g.setIndex(window.AOBALO ? duoiAo : du); if (line) line.visible = h && mac(); }); KIEU[KIEU.length - 1](window.HOATHINH !== false);
+    (window.KIEU ||= []).push(h => { o.material = h ? tm : m; o.visible = mac(); if (duoiAo) g.setIndex(window.AOBALO ? duoiAo : du); if (line) line.visible = h && mac(); }); window.KIEU[window.KIEU.length - 1](window.HOATHINH !== false);
   }
   // Khung xoay: Y dọc xương về phía thân, X sang bên
   const m4 = new T.Matrix4(), v = p => new V3(p.x, p.y, -p.z), sub = (a, b) => new V3().subVectors(a, b), X_ = new V3(), Z_ = new V3(), S1 = new V3(1, 1, 1);
@@ -102,8 +102,12 @@ function makeCoach(T, parent, D, onReady) {
       U.talk.value += (base + t * (1 - base) - U.talk.value) * .45;
     },
     draw(q, tail, lv, now) {
-      const pel = v(q.pel), ch = v(q.chest), up = v(q.up), cr = new V3().crossVectors(v(q.cf), up), pu = v(q.pu), pr = new V3().crossVectors(v(q.pf), pu).normalize();
-      const Qp = put('pel', pel, frame(pu, pr)), Qc = frame(up, cr); put('che', ch.clone().add(rl(Qc, 'che', chest0)), Qc);
+      const calm = Math.max(0, 1 - (q.live ?? 1)), br = Math.sin(now * 1.55) * calm, swy = Math.sin(now * .85) * calm;
+      const pel = v(q.pel), ch = v(q.chest), up = v(q.up), cf = v(q.cf), cr = new V3().crossVectors(cf, up), pu = v(q.pu), pr = new V3().crossVectors(v(q.pf), pu).normalize();
+      if (calm > 0) { pel.x += .0022 * swy; ch.x += .0032 * swy; ch.y += .0042 * br; ch.addScaledVector(cf, .0028 * br); }
+      const Qp = put('pel', pel, frame(pu, pr)); let Qc = frame(up, cr);
+      if (calm > 0) Qc = new T.Quaternion().setFromAxisAngle(cr.clone().normalize(), -.012 * br).multiply(Qc);
+      put('che', ch.clone().add(rl(Qc, 'che', chest0)), Qc);
       const Qs = Qp.clone().slerp(Qc, .5); put('spi', pel.clone().add(rl(Qp, 'spi', 'pel')).lerp(ch.clone().add(rl(Qc, 'spi', chest0)), .4), Qs);
       const hu = v(q.hu), Qh = frame(hu, new V3().crossVectors(v(q.hf), hu)), Qn = Qc.clone().slerp(Qh, .5), np = ch.clone().add(rl(Qc, 'nec', chest0)); put('nec', np, Qn);
       const hp = np.clone().add(rl(Qn, 'hea', 'nec')); put('hea', hp, Qh); this.hp = hp; this.hq = Qh;
@@ -111,28 +115,34 @@ function makeCoach(T, parent, D, onReady) {
         const L = this.lac ||= { p: hp.clone(), x: new V3(), v: new V3(), t: now }, dt = Math.min(.05, now - L.t); if (dt > 0) { L.x.add(L.p).sub(hp).clampLength(0, .032); L.v.addScaledVector(L.x, -190 * dt).multiplyScalar(Math.exp(-11 * dt)); L.x.addScaledVector(L.v, dt).clampLength(0, .032); }
         L.p.copy(hp); L.t = now; U.lac.value.copy(L.x).applyQuaternion(Qh.clone().invert()); U.lac.value.y *= .4; }
       if (tie) { tie.position.fromArray(D.tail.root).applyQuaternion(Qh).add(hp); tie.quaternion.copy(Qh).multiply(new T.Quaternion().setFromAxisAngle(XR, .7)); }
+      let dtG = 0;
       for (const s of ['R', 'L']) {
         const a = q.arm[s], sh = v(a.sh), el = v(a.el), ha = v(a.ha), u = sub(el, sh), f = sub(ha, el), h = new V3().crossVectors(u, f), hl = h.length() / (u.length() * f.length()); h.normalize();
-        const alt = rest['hin' + s].clone().applyQuaternion(Qc), w = Math.min(1, hl / .25); h.multiplyScalar(w).addScaledVector(alt, 1 - w).normalize();
-        const full = frame(u.clone().negate(), h).multiply(rest['ub' + s]), d0 = rest['ud' + s].clone().applyQuaternion(Qc), sw = new T.Quaternion().setFromUnitVectors(d0, u.clone().normalize()).multiply(Qc);
-        const lift = Math.max(0, u.clone().normalize().dot(up) + .25), qk = new T.Quaternion().setFromAxisAngle(v(q.cf), (s === 'R' ? -1 : 1) * (.3 * lift + .018 * Math.sin(now * 1.7))).multiply(Qc);
+        const d0 = rest['ud' + s].clone().applyQuaternion(Qc), sw = new T.Quaternion().setFromUnitVectors(d0, u.clone().normalize()).multiply(Qc);
+        const alt = rest['hin' + s].clone().applyQuaternion(sw), w = Math.min(1, hl / .25); h.multiplyScalar(w).addScaledVector(alt, 1 - w).normalize();
+        const full = frame(u.clone().negate(), h).multiply(rest['ub' + s]);
+        const lift = Math.max(0, u.clone().normalize().dot(up) + .25), qk = new T.Quaternion().setFromAxisAngle(cf, (s === 'R' ? -1 : 1) * (.3 * lift + .018 * Math.sin(now * 1.7) + .02 * br)).multiply(Qc);
         put('cla' + s, ch.clone().add(rl(Qc, 'cla' + s, chest0)), qk); const half = put('ua' + s, sh, sw.clone().slerp(full, .45)); put('ub' + s, sh.clone().add(rl(half, 'ub' + s, 'ua' + s)), full);
-        const Qf = put('fa' + s, el, frame(f.clone().negate(), h).multiply(rest['fa' + s])); let Qh2 = Qf, fist = 0;
+        const Qf = put('fa' + s, el, frame(f.clone().negate(), h).multiply(rest['fa' + s])); let Qh2 = Qf, fist = 0, lagQ = null;
         if (a.dir) { const fn = f.clone().normalize(); Qh2 = new T.Quaternion().setFromUnitVectors(fn, v(a.dir)).multiply(Qf);
           if (a.roll) { put('fa' + s, el, new T.Quaternion().setFromAxisAngle(fn, a.roll * .45).multiply(Qf)); Qh2 = new T.Quaternion().setFromAxisAngle(v(a.dir), a.roll).multiply(Qh2); } } // xoay cổ tay cho lòng bàn tay ôm đúng phía
-       
         else {
           const m = lag[s], dt = now - m.t, rel = sub(ha, ch); // vận tốc bàn tay so với ngực
-          if (dt > 0 && dt < .25) m.v.lerp(rel.clone().sub(m.p).divideScalar(dt), 1 - Math.exp(-dt * 12)); else if (dt) m.v.set(0, 0, 0);
+          if (dt > 0 && dt < .25) { dtG = Math.max(dtG, dt); m.v.lerp(rel.clone().sub(m.p).divideScalar(dt), 1 - Math.exp(-dt * 12)); } else if (dt) m.v.set(0, 0, 0);
           m.p.copy(rel); m.t = now;
           const axis = new V3().crossVectors(m.v, f.clone().normalize()), sp = axis.length();
-          if (sp > 1e-3) Qh2 = new T.Quaternion().setFromAxisAngle(axis.divideScalar(sp), Math.min(.32, sp * .28)).multiply(Qf);
-          fist = Math.max(0, Math.min(.22, m.v.dot(v(q.cf)) * .25));
+          if (sp > 1e-3) {
+            const ct0 = q.tay && q.tay[s], lim = ct0 ? .22 : .32;
+            lagQ = new T.Quaternion().setFromAxisAngle(axis.divideScalar(sp), Math.min(lim, sp * (ct0 ? .2 : .28)));
+            Qh2 = lagQ.clone().multiply(Qf);
+          }
+          fist = Math.max(0, Math.min(.22, m.v.dot(cf) * .25));
         }
         const ct = q.tay && q.tay[s];
         if (ct) { const fn = f.clone().normalize(), sg = s === 'R' ? 1 : -1, ng = new V3().crossVectors(fn, h).normalize(), quay = (ax, g) => new T.Quaternion().setFromAxisAngle(ax, g);
           put('fa' + s, el, quay(fn, sg * ct.sap * .45).multiply(Qf));
-          Qh2 = quay(fn, sg * ct.sap).multiply(quay(h, ct.gap)).multiply(quay(ng, sg * ct.lac)).multiply(Qf); }
+          Qh2 = quay(fn, sg * ct.sap).multiply(quay(h, ct.gap)).multiply(quay(ng, sg * ct.lac)).multiply(Qf);
+          if (lagQ && !a.dir && !ct.dir) Qh2 = lagQ.clone().multiply(Qh2); }
         if (ct && ct.dir) Qh2 = new T.Quaternion().setFromUnitVectors(f.clone().normalize(), new V3().fromArray(ct.dir).normalize()).multiply(Qh2);
         this['fist' + s] = fist; put('han' + s, ha, Qh2);
         const l = q.leg[s], hi = v(l.hip), kn = v(l.kn), an = v(l.an), d1 = sub(kn, hi), d2 = sub(an, kn), c = new V3().crossVectors(d2, d1), k = c.length() / (d1.length() * d2.length()), wk = Math.min(1, Math.max(0, (k - .12) / .4)); const lx = pr.clone().multiplyScalar(1 - wk).addScaledVector(c.normalize(), wk).normalize();
@@ -142,7 +152,9 @@ function makeCoach(T, parent, D, onReady) {
       }
       if (tail) for (let i = 0; i < 5; i++) { const a = new V3().fromArray(tail, i * 3), b = new V3().fromArray(tail, i * 3 + 3); put('tl' + i, a, frame(a.clone().sub(b), new V3(1, 0, 0).applyQuaternion(Qh))); }
       else for (let i = 0; i < 5; i++) put('tl' + i, hp.clone().add(rl(Qh, 'tl' + i, 'hea')), Qh);
-      const g = k => lv[k] || 0; for (const [s, A, B] of [['R', U.lR1, U.lR2], ['L', U.lL1, U.lL2]]) { A.value.set(g('quad' + s), g('ham' + s), g('calf' + s), g('glute' + s)); B.value.set(g('abd' + s), g('hip' + s), g('sho' + s), g('chest')); } U.lR3.value.set(g('biR'), g('triR')); U.lL3.value.set(g('biL'), g('triL')); U.core.value = g('core'); for (const h of HANDS) h(q.tay); for (const s of ['R', 'L']) { const ct = q.tay && q.tay[s]; U['grip' + s].value = ct ? ct.nam : q.grip?.[s] || this['fist' + s] || 0; }
+      const g = k => lv[k] || 0; for (const [s, A, B] of [['R', U.lR1, U.lR2], ['L', U.lL1, U.lL2]]) { A.value.set(g('quad' + s), g('ham' + s), g('calf' + s), g('glute' + s)); B.value.set(g('abd' + s), g('hip' + s), g('sho' + s), g('chest')); } U.lR3.value.set(g('biR'), g('triR')); U.lL3.value.set(g('biL'), g('triL')); U.core.value = g('core'); for (const h of HANDS) h(q.tay);
+      const gLerp = dtG > 0 ? Math.min(1, dtG * 14) : .32;
+      for (const s of ['R', 'L']) { const ct = q.tay && q.tay[s], fist = this['fist' + s] || 0, targetGrip = q.grip?.[s] ?? (ct ? ct.nam + fist * .35 : fist); U['grip' + s].value += (targetGrip - U['grip' + s].value) * gLerp; }
       if (now > bt) { const t = (now - bt) / .17; bl = t >= 1 ? 0 : Math.sin(Math.PI * t); if (t >= 1) bt = now + 2 + Math.random() * 3; } U.blink.value = bl;
     }
   };
