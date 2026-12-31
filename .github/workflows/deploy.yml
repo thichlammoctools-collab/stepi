@@ -1,0 +1,64 @@
+name: Deploy to Cloudflare Pages
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: cloudflare-pages-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Check & Deploy to Cloudflare Pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      deployments: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Kiểm tra cú pháp JavaScript & động học cơ bản
+        run: |
+          for f in data.js coach.js stage.js giong.js engine.js cham.js app.js; do
+            node --check "$f"
+          done
+          node -e '
+            const fs = require("fs"), vm = require("vm");
+            const ctx = { Math, JSON, Object, Array, Set, Map, Float64Array, console, window: {} };
+            vm.createContext(ctx);
+            vm.runInContext(fs.readFileSync("data.js", "utf8") + "\n" + fs.readFileSync("stage.js", "utf8") + "\nthis.Pose = Pose; this.SESSIONS = SESSIONS; this.buildSession = buildSession;", ctx);
+            const segs = ctx.buildSession(ctx.SESSIONS[0]);
+            segs.forEach(g => ctx.Pose.compile(g, 0.1));
+            console.log("Smoke check OK:", segs.length, "segments compiled.");
+          '
+
+      - name: Gom tệp tĩnh vào dist
+        run: |
+          rm -rf dist && mkdir -p dist
+          cp index.html app.css *.js dist/
+          for d in nhan-vat nhac giong phong nguoi-that; do
+            if [ -d "$d" ]; then cp -r "$d" dist/; fi
+          done
+
+      - name: Kiểm tra CLOUDFLARE_API_TOKEN
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CF_TOKEN" ]; then
+            echo "::error::Chưa cấu hình secret CLOUDFLARE_API_TOKEN cho repo stepi. Vào Settings -> Secrets and variables -> Actions -> New repository secret để thêm CLOUDFLARE_API_TOKEN rồi bấm Re-run jobs."
+            exit 1
+          fi
+
+      - name: Deploy to Cloudflare Pages
+        id: deploy
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || '6c99b69a2ef00c1754fae70793262cd3' }}
+          command: pages deploy dist --project-name=${{ vars.CLOUDFLARE_PROJECT_NAME || 'stepi' }} --branch=main --commit-dirty=true
